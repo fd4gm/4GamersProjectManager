@@ -9,5 +9,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Instalacao concluida. Abra Iniciar.bat para usar o aplicativo.
+echo Instalacao concluida. Abra Iniciar.bat para usar a janela propria (WebView2).
 pause

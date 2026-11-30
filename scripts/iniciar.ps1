@@ -48,13 +48,10 @@ try {
     if (-not $pmOwned) { throw 'Outra inicializacao ainda esta em andamento. Aguarde e tente novamente.' }
     Set-Location -LiteralPath $pmRoot
     if ($Instalar) { Install-Pm; exit 0 }
-    $edgeCandidates = @(
-        (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\Application\msedge.exe')
-    )
-    $pmEdge = $edgeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (-not $pmEdge) { throw 'Microsoft Edge nao encontrado. Instale o Edge para abrir a janela do aplicativo.' }
+    $expected = (Get-FileHash -LiteralPath $pmRequirements -Algorithm SHA256).Hash
+    $stampPath = Join-Path $pmData 'requirements.sha256'
+    $stamp = if (Test-Path -LiteralPath $stampPath) { (Get-Content -LiteralPath $stampPath -Raw).Trim() } else { '' }
+    if (-not (Test-Path -LiteralPath $pmPython) -or $stamp -ne $expected) { Install-Pm }
     $health = Get-PmHealth
     if ($health) {
         if ($health.app -ne '4GamersPM' -or $health.workspace -ne $pmRoot) {
@@ -80,7 +77,7 @@ try {
         }
         if (-not $ready) { throw "O servidor nao iniciou. Veja $pmData\servidor-erros.log" }
     }
-    Start-Process -FilePath $pmEdge -ArgumentList @("--app=$pmUrl",'--window-size=1440,960')
+    Start-Process -FilePath $pmPythonw -ArgumentList @('-m','app.janela') -WorkingDirectory $pmRoot -RedirectStandardError (Join-Path $pmData 'janela-erros.log')
 } catch {
     $message = $_.Exception.Message
     if ($Instalar) { Write-Host $message -ForegroundColor Red }

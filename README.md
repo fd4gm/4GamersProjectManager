@@ -1,4 +1,4 @@
-# 4Gamers Project Manager
+﻿# 4Gamers Project Manager
 
 Aplicativo local para organizar edição e publicação. Construção por fases conforme a [especificação](ESPECIFICACAO.md).
 
@@ -8,9 +8,9 @@ Aplicativo local para organizar edição e publicação. Construção por fases 
 
 ## Abrir o aplicativo
 
-Dê dois cliques em [Iniciar.bat](Iniciar.bat). Ele prepara as dependências quando necessário, inicia o servidor em `127.0.0.1:8765` e abre uma janela do Microsoft Edge. Na primeira execução, a instalação pode levar alguns minutos e requer internet. Depois, a interface funciona com todos os arquivos locais; não usa CDN.
+Dê dois cliques em [Iniciar.bat](Iniciar.bat). Ele prepara as dependências quando necessário, inicia o servidor em `127.0.0.1:8765` e abre uma janela própria com pywebview/WebView2. Na primeira execução, a instalação pode levar alguns minutos e requer internet. Depois, a interface funciona com todos os arquivos locais; não usa CDN.
 
-Pré-requisitos: Windows, Python **3.12 ou superior** e Microsoft Edge. O iniciador procura Python 3.12 no local padrão, pelo launcher `py -3.12` ou pelo `python` do PATH. O diagnóstico informa se ffmpeg, ffprobe, Claude Code, GPU NVIDIA e Photoshop estão disponíveis; a ausência dessas ferramentas não impede abrir o painel.
+Pré-requisitos: Windows, Python **3.12 ou superior** e WebView2 Runtime (Edge como reserva). O iniciador procura Python 3.12 no local padrão, pelo launcher `py -3.12` ou pelo `python` do PATH. O diagnóstico informa se ffmpeg, ffprobe, Claude Code, GPU NVIDIA e Photoshop estão disponíveis; a ausência dessas ferramentas não impede abrir o painel.
 
 Se preferir preparar o ambiente antes, execute [instalar.bat](instalar.bat). Em outro PC: clone este repositório, execute o instalador e ajuste as pastas em **Configurações**. Não copie o venv entre computadores.
 
@@ -91,3 +91,7 @@ Cada execução cria uma pasta exclusiva em `26-11-26_Teste/.pm/spikes/`. O PSD 
 ## Direção visual da interface
 
 Seguir [index-1.html](ReferenciasVisuais/index-1.html) e [index-2.html](ReferenciasVisuais/index-2.html): fundo azul-escuro `#0b0e17`, painéis `#151b2b`, bordas `#30394e`, roxo `#9980ff`, verde-menta `#51e6c2`, cantos arredondados e tipografia de sistema. Usar o [logo](assets/logo-4gamers.png) e os [sons locais](assets/sfx/) com opção de silenciar.
+
+## Etapa A — janela própria
+Implementada e aberta neste PC com o título 4Gamers Project Manager; servidor independente reutilizado. Ícone ICO derivado do PNG local, menus de contexto desativados pelo backend WebView2 em modo normal. 24 testes passaram. Fechar a janela mantém o servidor. Documentação consultada: https://pywebview.flowrl.com/api/ .
+

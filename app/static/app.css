@@ -56,3 +56,6 @@
 .volume-row input[type=range]{flex:1;padding:0;border:0;background:none;accent-color:var(--purple);height:24px}
 .volume-row strong{min-width:44px;text-align:right}
 @media(max-width:760px){.format-add{grid-template-columns:1fr 1fr}.format-row{grid-template-columns:auto 1fr auto}.format-row>.caption{display:none}.view-controls .caption{display:none}}
+/* Seleção útil para copiar dados, sem seleção acidental dos controles. */
+button,nav,h1,h2,h3,.project-card,.brand,.pill {user-select:none}
+pre,code,input,textarea,.project-name,.error,.path,[data-copy] {user-select:text}

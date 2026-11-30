@@ -591,3 +591,7 @@ Verificação executada em 30/11/2026 neste PC:
 - Máscara gerada por MediaPipe com pose em coordenadas do documento, feather de 2 px, interseção com o alfa e contorno real da mesa extraído do PSD. A linha fixa y=884 cortava o corpo antes da borda visível e foi substituída pelo alfa real da mesa. Inspeção visual do recorte testado realizada; generalização para outras poses/convidados ainda precisa de avaliação na Fase 7.
 - Execução completa com recorte/máscara/PSD/PNG: aproximadamente 13 s na última execução. Diálogos de perfil de cor silenciados somente durante a automação (`DialogModes.NO`), com restauração da opção anterior em `finally`.
 - Quatro testes automatizados da ponte passaram: stream/log/resultado, erro de transporte, ausência de resultado final e rejeição de modo amplo na prova de conceito. Interface e servidor pertencem à próxima fase.
+
+### Anotações da Etapa A
+Janela pywebview 6.2.1 com WebView2, título e ícone local. Iniciador atualiza dependências mesmo com servidor já rodando. Edge é reserva somente se WebView2 não estiver disponível. Janela nativa aberta de verdade e health conferido; 24 testes passaram.
+
