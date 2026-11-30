@@ -36,9 +36,11 @@ def prompt(nome, dados):
 
 
 async def chamar(projeto, etapa, dados, modelo, log, local=False):
+    leitura=['Read','Skill'] if etapa=='textos' else ['Read']
+    if etapa=='episodio': leitura=['Read','ToolSearch','mcp__youtube-4gamers__listar_videos','mcp__claude_ai_mLabs__list_scheduled_posts']
     result = await rodar_job_claude(projeto, prompt(etapa, dados),
-        ['Skill','Read','Glob','Grep','Bash','Write','Edit'] if local else ['Read'],
-        local=local, timeout=1800 if local else 180, on_message=log)
+        ['Skill','Read','Glob','Grep','Bash','Write','Edit'] if local else leitura,
+        local=local, retomar=dados.get('retomar'), timeout=1800 if local else 180, on_message=log)
     gravar_json(projeto / f'.pm/{etapa}_sessao.json', {'session_id': result.session_id, 'log': str(result.log), 'resposta': result.resposta})
     if result.status != 'feito':
         raise ValueError(result.resposta)

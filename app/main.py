@@ -282,6 +282,8 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
 
     from app.rotas_projeto import registrar
     registrar(app, config, jobs, templates, contexto)
+    from app.rotas_publicacao import registrar as registrar_publicacao
+    registrar_publicacao(app,config,jobs)
     return app
 
 

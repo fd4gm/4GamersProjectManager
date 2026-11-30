@@ -49,6 +49,7 @@ async def rodar_job_claude(
         strict_mcp_config=local,
         hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto)], on_failure='block')]} if local else None,
         resume=retomar, max_turns=50 if local else 8,
+        max_buffer_size=32*1024*1024,
         env={"PYTHONIOENCODING": "utf-8"},
     )
     with log.open("x", encoding="utf-8") as stream:
@@ -56,6 +57,8 @@ async def rodar_job_claude(
             async with asyncio.timeout(timeout):
                 async for message in query(prompt=prompt, options=options):
                     payload = asdict(message) if is_dataclass(message) else str(message)
+                    if isinstance(payload,dict):
+                        resultado.session_id=payload.get('session_id') or (payload.get('data') or {}).get('session_id') or resultado.session_id
                     entry = {"tipo": type(message).__name__, "mensagem": payload}
                     stream.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
                     stream.flush()

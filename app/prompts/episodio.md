@@ -1,0 +1,2 @@
+Consulta SOMENTE LEITURA: descubra listar_videos do youtube-4gamers e list_scheduled_posts do mLabs. Para o formato informado, leia títulos do canal/perfil EXATAMENTE 4Gamers, não 4Gamers2 ou PC Upgrade. Encontre o maior Ep N entre publicados e agendados e sugira N+1. Cite títulos reais na evidencia. Nunca crie, edite, envie ou apague nada. Se uma fonte falhar, ou faltar evidência inequívoca, numero deve ser null.
+Retorne JSON {"numero":null,"evidencia":"..."}.

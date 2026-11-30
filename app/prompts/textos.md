@@ -1,0 +1,2 @@
+Use a skill youtube-4gamers:publicacao-4gamers. Crie exatamente 3 pares de título e frase da thumbnail, descrição, capítulos com tempos da transcrição FINAL e tags, no padrão da skill. Use somente fatos da transcrição, não invente cenas. O episódio informado deve aparecer no padrão de título; se desconhecido, mantenha [número]. Não faça publicação nem escreva arquivos.
+Retorne apenas JSON {"titulos":["...","...","..."],"frases_thumb":["LINHA UM\nLINHA DOIS","...","..."],"descricao":"...","capitulos":"00:00 ...\n...","tags":["..."],"principal":0}.

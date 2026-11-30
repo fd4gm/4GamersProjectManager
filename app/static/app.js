@@ -168,3 +168,14 @@ document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({bas
  async aplicar(){await this.acao(async()=>{this.plano=await api(this.base+'/renomear/aplicar',{method:'POST',body:JSON.stringify({id:this.plano.id,confirmado:true})});this.$refs.confirmacao.close();await this.carregar()})},
  async desfazer(){await this.acao(async()=>{await api(this.base+'/renomear/desfazer',{method:'POST',body:JSON.stringify({id:this.plano.id})});await this.inventariar();this.plano={}})}
 })));
+
+document.addEventListener('alpine:init',()=>Alpine.data('publicacaoPanel',()=>({dados:{textos:{episodio:{}},thumbs:{}},tags:'',erro:'',principal:0,segundos:0,frame:'',convidado:'',importado:'',opcoes:{1:{Rodrigo:'',Marcos:''},2:{Rodrigo:'',Marcos:''},3:{Rodrigo:'',Marcos:''}},
+ async executar(fn){this.erro='';try{await fn();sound('success')}catch(e){this.erro=e.message;sound('error')}},
+ async carregar(){await this.executar(async()=>{this.dados=await api(this.base+'/publicacao');this.dados.textos.episodio??={};this.tags=(this.dados.textos.tags||[]).join(', ');this.principal=this.dados.thumbs.principal||0})},
+ async rodar(e,extra={}){await this.executar(async()=>{await api(this.base+'/publicacao/'+e,{method:'POST',body:JSON.stringify(extra)});location.href='/jobs'})},
+ async salvar(aprovado){await this.executar(async()=>{this.dados.textos.tags=this.tags.split(',').map(t=>t.trim()).filter(Boolean);this.dados.textos=await api(this.base+'/textos',{method:'PUT',body:JSON.stringify({...this.dados.textos,aprovado})})})},
+ async aprovarThumb(){await this.executar(async()=>{this.dados.thumbs=await api(this.base+'/thumbs/aprovar',{method:'POST',body:JSON.stringify({principal:this.principal})})})},
+ async salvarOpcoes(){await this.executar(async()=>{let v={};for(const [i,p] of Object.entries(this.opcoes))v[i]=Object.fromEntries(Object.entries(p).filter(([k,n])=>n));await api(this.base+'/thumbs/opcoes',{method:'PUT',body:JSON.stringify(v)})})},
+ async extrair(){await this.executar(async()=>{this.frame=(await api(this.base+'/imagem/frame',{method:'POST',body:JSON.stringify({segundos:this.segundos})})).arquivo})},
+ async importar(file){if(!file)return;await this.executar(async()=>{if(file.size>28000000)throw Error('PNG excede 28 MB');const data=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});this.importado=(await api(this.base+'/imagem/importar',{method:'POST',body:JSON.stringify({png:data,convidado:this.convidado})})).arquivo})}
+})));

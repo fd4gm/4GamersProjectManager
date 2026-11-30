@@ -27,6 +27,7 @@
  <template x-for="(r,etapa) in status.resultados"><div><h3 x-text="etapa"></h3><template x-for="arq in (r.arquivos||[])"><p><a :href="base+'/resultado?arquivo='+encodeURIComponent(arq)" x-text="arq" download></a></p></template><button class="text-button" @click="acao(()=>api(base+'/continuar/'+etapa,{method:'POST'}))">Continuar no terminal</button></div></template>
  </section>
  <section class="panel" x-data="{refs:[],ref:'Aleatoria'}" x-init="refs=(await api(base+'/referencias')).opcoes"><h2>Motion e finalização</h2><label>Referência de motion <select x-model="ref"><option value="Aleatoria">Aleatória (mantém o sorteio)</option><template x-for="r in refs"><option x-text="r"></option></template></select></label><button class="button" @click="acao(()=>api(base+'/referencia',{method:'POST',body:JSON.stringify({nome:ref})}))">Salvar referência</button><p>X1 da Sorte usa automaticamente os arquivos do X1 anterior.</p><template x-for="e in ['motion','render','melhores_cortes']"><button class="button" @click="acao(async()=>{await api(base+'/etapa/'+e,{method:'POST'});location.href='/jobs'})" x-text="'Executar '+e.replace('_',' ')"></button></template></section>
+ {% include 'publicacao.html' %}
  <div id="pipeline-projeto">{% block pipeline %}{% endblock %}</div>
 </section>
 {% endblock %}
