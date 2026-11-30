@@ -1,0 +1,5 @@
+# Runtime da Fase 1. As dependências de imagem/Claude da prova são opcionais.
+fastapi==0.165.0
+uvicorn==0.55.0
+Jinja2==3.1.6
+pydantic==2.14.4

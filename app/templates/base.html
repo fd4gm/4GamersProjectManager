@@ -1,0 +1,44 @@
+{% macro icon(name, size=20) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'grid' %}<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>
+{% elif name == 'jobs' %}<path d="M4 6h9M4 12h9M4 18h5M17 10l4 3-4 3z"/><circle cx="18" cy="4" r="1"/>
+{% elif name == 'settings' %}<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor"/><circle cx="16" cy="17" r="3" fill="currentColor"/>
+{% elif name == 'folder' %}<path d="M3 7V5a2 2 0 012-2h5l2 3h7a2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 9h18"/>
+{% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{% elif name == 'minus' %}<path d="M5 12h14"/>
+{% elif name == 'list' %}<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>
+{% elif name == 'trash' %}<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+{% elif name == 'arrow' %}<path d="M5 12h14m-5-5 5 5-5 5"/>
+{% elif name == 'search' %}<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>
+{% elif name == 'refresh' %}<path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0113-3l2 3M4 16l2 3a8 8 0 0013-3"/>
+{% elif name == 'play' %}<path d="m8 4 12 8-12 8z"/>
+{% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
+{% elif name == 'volume' %}<path d="M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 010 8m3-11a10 10 0 010 14"/>
+{% elif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{% elif name == 'close' %}<path d="m6 6 12 12M6 18 18 6"/>
+{% else %}<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>{% endif %}</svg>
+{%- endmacro %}
+<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0e17"><title>4Gamers · Project Manager</title>
+<link rel="icon" href="/assets/logo-4gamers.png"><link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="stylesheet" href="/static/app.css">
+<script defer src="/static/vendor/htmx-2.0.8.min.js"></script><script defer src="/static/app.js"></script><script defer src="/static/vendor/alpine-3.14.9.min.js"></script>
+</head><body x-data="shell">
+<a class="skip" href="#conteudo">Pular para conteúdo</a>
+<aside class="sidebar">
+ <a class="brand" href="/" hx-boost="true" aria-label="4Gamers Project Manager"><img src="/assets/logo-4gamers.png" alt="4Gamers"><span>Project Manager<small>ESTÚDIO 4GAMERS</small></span></a>
+ <div class="nav-caption">SEU ESPAÇO DE PRODUÇÃO</div>
+ <nav aria-label="Navegação principal" hx-boost="true">
+  <a href="/" class="nav-link {{ 'active' if page == 'painel' }}" {% if page == 'painel' %}aria-current="page"{% endif %}>{{ icon('grid') }} Projetos <span class="nav-dot"></span></a>
+  <a href="/jobs" class="nav-link {{ 'active' if page == 'jobs' }}" {% if page == 'jobs' %}aria-current="page"{% endif %}>{{ icon('jobs') }} Fila de jobs</a>
+  <a href="/configuracoes" class="nav-link {{ 'active' if page == 'config' }}" {% if page == 'config' %}aria-current="page"{% endif %}>{{ icon('settings') }} Configurações</a>
+ </nav>
+ <div class="sidebar-note"><span class="mini-icon">{{ icon('folder') }}</span><strong>Seu estúdio, no seu PC.</strong><p>Projetos e arquivos continuam nas suas pastas.</p><span class="pill mint"><i></i> Ambiente local</span></div>
+ <div class="sidebar-bottom"><span>4Gamers PM <small>v0.1</small></span><span class="muted">Feito para o nosso fluxo.</span></div>
+</aside>
+<div class="workspace"><header class="topbar"><div><span class="muted">Estúdio</span><span class="slash">/</span><strong>{{ {'painel':'Projetos', 'jobs':'Fila de jobs', 'config':'Configurações'}[page] }}</strong></div><div class="top-actions"><span class="connection"><i></i> Neste computador</span><button class="icon-button" data-sound="none" @click="toggleSound()" :aria-label="muted ? 'Ativar sons' : 'Silenciar sons'" :title="muted ? 'Ativar sons' : 'Silenciar sons'" :class="{'is-muted':muted}" :aria-pressed="!muted">{{ icon('volume') }}<span x-text="muted ? 'Off' : 'On'"></span></button><div class="avatar" title="Estúdio 4Gamers">4G</div></div></header>
+<main id="conteudo">{% block content %}{% endblock %}</main>
+<footer class="footer"><span><i></i> 4Gamers Project Manager</span><span>Organize. Edite. Publique.</span></footer></div>
+<div class="toast" :class="toast.type" role="status" x-show="toast.text" x-cloak x-transition><span x-text="toast.text"></span><button @click="toast.text=''" aria-label="Fechar aviso">{{ icon('close',16) }}</button></div>
+</body></html>

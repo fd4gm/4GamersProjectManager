@@ -4,7 +4,43 @@ Aplicativo local para organizar edição e publicação. Construção por fases 
 
 ## Estado atual
 
-Fase 0: provas de conceito implementadas e executadas neste PC. A interface, o servidor FastAPI e os lançadores pertencem à Fase 1 e ainda não estão implementados.
+**Fase 1 implementada.** Painel com projetos reais, criação a partir do modelo, configurações por computador e fila de testes com logs ao vivo.
+
+## Abrir o aplicativo
+
+Dê dois cliques em [Iniciar.bat](Iniciar.bat). Ele prepara as dependências quando necessário, inicia o servidor em `127.0.0.1:8765` e abre uma janela do Microsoft Edge. Na primeira execução, a instalação pode levar alguns minutos e requer internet. Depois, a interface funciona com todos os arquivos locais; não usa CDN.
+
+Pré-requisitos: Windows, Python **3.12 ou superior** e Microsoft Edge. O iniciador procura Python 3.12 no local padrão, pelo launcher `py -3.12` ou pelo `python` do PATH. O diagnóstico informa se ffmpeg, ffprobe, Claude Code, GPU NVIDIA e Photoshop estão disponíveis; a ausência dessas ferramentas não impede abrir o painel.
+
+Se preferir preparar o ambiente antes, execute [instalar.bat](instalar.bat). Em outro PC: clone este repositório, execute o instalador e ajuste as pastas em **Configurações**. Não copie o venv entre computadores.
+
+Ao abrir novamente, o iniciador reutiliza o servidor existente. Fechar a janela não encerra o servidor, então os jobs continuam. A porta só escuta neste PC. Se outro programa ou outra cópia deste repositório ocupar a porta 8765, o iniciador informa o conflito sem encerrá-lo.
+
+### O que está disponível
+
+- **Projetos:** lista as pastas com data/formato, mais recentes primeiro; busca, filtros, leitura do estado existente, detalhes e abertura no Explorador. Projetos sem estado aparecem como **Não iniciado**; o app não deduz que um vídeo já foi editado apenas pela existência de arquivos.
+- **Novo projeto:** data e formato, prévia do nome e cópia de `1_ProjetoBase`, preservando o modelo. Cria `.pm/estado.json` com renomeação aguardando confirmação. Duplicidade é recusada; sufixos automáticos de múltiplos vídeos ficam para a Fase 3.
+- **Configurações:** salvar pastas, sugerir caminhos do Nextcloud e verificar existência/escrita e ferramentas do sistema. Detectar não salva automaticamente. A entrada mLabs é opcional.
+- **Fila de jobs:** teste que conta até 10, progresso, cancelamento, reenvio e histórico via SSE. Os jobs ficam no SQLite; uma execução interrompida pelo encerramento do servidor aparece como erro na próxima abertura, e pode ser reenviada.
+- **Exibição dos projetos:** botões para diminuir/aumentar os cards (pequeno, médio, grande) e modo lista com detalhes (etapa, progresso, status, erro); a escolha fica salva no navegador.
+- **Formatos de vídeo:** adicionar e excluir nas Configurações. A lista fica em `<pasta de projetos>/_formatos.json` (compartilhada pelo Nextcloud entre os PCs); sem o arquivo, vale a lista padrão. O nome na pasta é sugerido sem acento/ç/espaço. Excluir um formato não mexe nos projetos que já existem.
+- **Interface:** tema das referências, logo local e sons de interação. Trocar entre Projetos, Fila de jobs e Configurações não recarrega a página (htmx boost), então o som não é cortado. Volume geral no slider das Configurações (padrão 40%) e opção de silenciar no topo, ambos salvos no navegador.
+
+As etapas de transcrição/edição, relatórios, agenda e postagem ainda pertencem às próximas fases. O botão de teste não chama o Claude nem processa mídias.
+
+### Onde os dados ficam
+
+- Configurações: `%APPDATA%\4GamersPM\config.json`.
+- Ambiente: `%LOCALAPPDATA%\4GamersPM\venv`.
+- Jobs: `%LOCALAPPDATA%\4GamersPM\jobs.db`.
+- Logs de início: `%LOCALAPPDATA%\4GamersPM\servidor-erros.log`, `servidor.log` e `instalacao.log`.
+- Estado dos projetos: `<projeto>/.pm/estado.json`, com escrita atômica.
+
+Para validar sem usar projetos de produção: instalar [requirements-dev.txt](requirements-dev.txt) no venv e executar `python -m pytest tests -q` com o Python do ambiente. Os testes criam seus próprios modelos em pastas temporárias e verificam troca de caminhos, cópia, duplicidade, segurança das rotas, cancelamento, recuperação e reconexão SSE. [tests/smoke_local.py](tests/smoke_local.py) testa um servidor já aberto, incluindo diagnóstico e contagem real, sem modificar projetos.
+
+## Provas da Fase 0
+
+As provas de conceito da Fase 0 continuam disponíveis separadamente:
 
 - Python 3.12.10; ambiente isolado em `%LOCALAPPDATA%\4GamersPM\venv`.
 - Claude Code local via SDK: JSON, descoberta de skills, leitura mLabs e YouTube testados.

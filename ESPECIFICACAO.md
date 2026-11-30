@@ -55,7 +55,7 @@ Por que Python e não Node/Electron: todas as ferramentas atuais já são Python
 | Config | `%APPDATA%\4GamersPM\config.json` (por PC) | caminhos mudam de PC pra PC |
 
 **Onde fica cada coisa:**
-- Código do app: `Projetos/_ferramentas/4GamersProjectManager/` (sincroniza no Nextcloud → aparece em todos os PCs).
+- Código do app: `C:\Users\4Gamers\Documents\Projetos\4GamersProjectManager` (fora do Nextcloud), versionado no GitHub (`fd4gm/4GamersProjectManager`). Em outro PC: `git clone` + `instalar.bat`. As pastas de mídia continuam no Nextcloud e são apontadas nas Configurações.
 - Ambiente Python (venv): **fora do Nextcloud**, em `%LOCALAPPDATA%\4GamersPM\venv` (criado pelo `instalar.bat`). Nunca colocar venv/node_modules dentro da pasta sincronizada.
 - Banco de jobs e logs gerais: `%LOCALAPPDATA%\4GamersPM\`.
 - Estado de cada projeto: dentro do próprio projeto, em `<projeto>/.pm/` (assim outro PC vê o mesmo progresso).

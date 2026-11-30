@@ -21,4 +21,7 @@ Regras rápidas:
 - Cronograma de postagem editável nas Configurações (`regras/calendario.yaml`), sem regras condicionais.
 - ChatGPT: só o projeto "Claude" (link na seção 8.4), aba Work para criações pesadas.
 - Renomear mídias sempre passa pela tela de confirmação; nada do pipeline roda antes disso.
+- Sons da interface (`sfx` em `app/static/app.js`): tudo que é clicável toca som, e nunca dois ao mesmo tempo. O som do clique vem do elemento (`data-sound="open|remove|select|none"`; padrão `click`, `.danger` = `remove`) e é tocado pelo listener global — handlers NÃO chamam `sound()` para o clique, só para resultado (`success`/`error`), que corta o clique. Botão novo que abre diálogo: `data-sound="open"`.
+- Formatos de vídeo vêm de `app/formatos.py` (`<Projetos>/_formatos.json`, editável nas Configurações) — nunca listar formatos fixos no código ou nos templates. Links do menu usam `hx-boost` (sem recarregar a página).
+- Ao terminar uma fase, atualize o README (estado atual) e as "Anotações" da fase na especificação.
 - Antes de uma fase, confira a seção 14 ("Ainda falta") — se a pendência daquela fase não foi respondida, pergunte em vez de inventar.

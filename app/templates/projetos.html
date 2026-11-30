@@ -1,0 +1,21 @@
+﻿<div class="stats"><article><span class="stat-label">Projetos encontrados</span><strong>{{ total }}</strong><span class="stat-foot">Na pasta configurada</span></article><article><span class="stat-label">Em andamento <i class="dot purple"></i></span><strong>{{ andamento }}</strong><span class="stat-foot">Etapas em execução</span></article><article><span class="stat-label">Aguardando você <i class="dot amber"></i></span><strong>{{ revisao }}</strong><span class="stat-foot">Confirmações pendentes</span></article></div>
+<div class="section-label project-label"><h2>{{ 'Resultados da busca' if filtrados else 'Projetos recentes' }} <span class="count">{{ items|length }}</span></h2><span class="caption">Mais recentes primeiro</span></div>
+{% if aviso %}<div class="empty"><div class="empty-symbol">↗</div><h3>Vamos conectar suas pastas?</h3><p>{{ aviso }}</p><a class="button primary" href="/configuracoes" hx-boost="true">Configurar pastas</a></div>
+{% elif not items %}<div class="empty"><div class="empty-symbol">＋</div><h3>{{ 'Nenhum projeto com esses filtros' if filtrados else 'Seu próximo vídeo começa aqui' }}</h3><p>{{ 'Tente outro nome, formato ou status.' if filtrados else 'Crie um projeto ou escolha a pasta dos seus projetos nas Configurações.' }}</p>{% if not filtrados %}<button class="button primary" data-sound="open" @click="novo()">Criar primeiro projeto</button>{% endif %}</div>
+{% else %}<div class="project-grid">{% for p in items %}
+<article class="project-card"><div class="card-top"><div class="format-icon format-{{ p.formato }}">{{ p.sigla }}</div><span class="pill status-{{ p.status }}"><i></i>{{ p.status_label }}</span></div>
+<div class="card-caption">{{ p.data[6:8] }}/{{ p.data[3:5] }}/20{{ p.data[0:2] }} <span>·</span> {{ p.formato }}</div><h3>{{ p.titulo }}</h3><p class="project-name">{{ p.nome }}</p>
+<div class="project-step"><span>{{ p.etapa }}</span>{% if p.total_etapas %}<small>{{ p.concluidas }}/{{ p.total_etapas }}</small>{% else %}<small>—</small>{% endif %}</div><div class="progress-track"><span style="width:{{ (100 * p.concluidas / p.total_etapas)|round if p.total_etapas else 0 }}%"></span></div>
+<div class="card-bottom"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="detalhes($el.dataset.nome)" aria-label="Ver projeto {{ p.nome }}">Ver projeto <span>→</span></button></div></article>
+{% endfor %}</div>
+<div class="project-table-wrap"><table class="project-table">
+<thead><tr><th scope="col">Projeto</th><th scope="col">Data</th><th scope="col">Formato</th><th scope="col">Etapa atual</th><th scope="col">Progresso</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
+<tbody>{% for p in items %}<tr>
+<td><div class="row-project"><div class="format-icon format-{{ p.formato }}">{{ p.sigla }}</div><div><strong>{{ p.titulo }}</strong><span class="mono">{{ p.nome }}</span>{% if p.erro %}<span class="row-error">{{ p.erro }}</span>{% endif %}</div></div></td>
+<td>{{ p.data[6:8] }}/{{ p.data[3:5] }}/20{{ p.data[0:2] }}</td>
+<td>{{ p.formato }}{% if not p.formato_conhecido %} <span class="caption">(fora da lista)</span>{% endif %}</td>
+<td>{{ p.etapa }}</td>
+<td><div class="row-progress"><div class="progress-track"><span style="width:{{ (100 * p.concluidas / p.total_etapas)|round if p.total_etapas else 0 }}%"></span></div><small>{% if p.total_etapas %}{{ p.concluidas }}/{{ p.total_etapas }} etapas{% else %}—{% endif %}</small></div></td>
+<td><span class="pill status-{{ p.status }}"><i></i>{{ p.status_label }}</span></td>
+<td><div class="row-actions"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="detalhes($el.dataset.nome)" aria-label="Ver projeto {{ p.nome }}">Ver <span>→</span></button></div></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}

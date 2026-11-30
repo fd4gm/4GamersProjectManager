@@ -1,0 +1,223 @@
+import asyncio
+from contextlib import asynccontextmanager
+from datetime import date
+import json
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app.config import ConfigStore, Configuracao, dados_locais, detectar
+from app.jobs import Jobs
+from app import formatos, projetos
+from app.sistema import diagnosticar
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class NovoProjeto(BaseModel):
+    data: date
+    formato: str
+
+
+def create_app(config_path: Path | None = None, data_dir: Path | None = None, intervalo: float = 1) -> FastAPI:
+    config = ConfigStore(config_path)
+    jobs = Jobs((data_dir or dados_locais()) / "jobs.db", intervalo)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        await jobs.iniciar()
+        try:
+            yield
+        finally:
+            await jobs.parar()
+
+    app = FastAPI(title="4Gamers Project Manager", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.jobs = jobs
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+    @app.middleware("http")
+    async def local_only(request, call_next):
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            expected = str(request.base_url).rstrip("/")
+            if request.headers.get("X-PM-Request") != "1" or (origin and origin != expected):
+                return JSONResponse({"detail": "Requisição externa recusada."}, status_code=403)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    for error in (ValueError, OSError, KeyError):
+        async def error_handler(request, exc):
+            code = 409 if isinstance(exc, FileExistsError) else 404 if isinstance(exc, KeyError) else 400
+            detail = exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc)
+            return JSONResponse({"detail": detail}, status_code=code)
+        app.add_exception_handler(error, error_handler)
+
+    templates = Jinja2Templates(directory=ROOT / "app/templates")
+    app.mount("/static", StaticFiles(directory=ROOT / "app/static"), name="static")
+    app.mount("/assets", StaticFiles(directory=ROOT / "assets"), name="assets")
+
+    def pasta_projetos() -> str:
+        try:
+            return config.ler().projetos
+        except (OSError, ValueError):
+            return ""
+
+    def contexto(request, page):
+        return {"request": request, "page": page, "formatos": formatos.mapa(pasta_projetos()), "hoje": date.today().isoformat()}
+
+    @app.get("/api/health")
+    def health():
+        return {"app": "4GamersPM", "versao": "0.1.0", "fase": 1, "workspace": str(ROOT)}
+
+    @app.get("/")
+    def painel(request: Request):
+        return templates.TemplateResponse(request=request, name="painel.html", context=contexto(request, "painel"))
+
+    @app.get("/configuracoes")
+    def configuracoes(request: Request):
+        return templates.TemplateResponse(request=request, name="configuracoes.html", context=contexto(request, "config"))
+
+    @app.get("/jobs")
+    def jobs_page(request: Request):
+        return templates.TemplateResponse(request=request, name="jobs.html", context=contexto(request, "jobs"))
+
+    @app.get("/api/config")
+    def get_config():
+        try:
+            return {"config": config.ler().model_dump(), "aviso": ""}
+        except (OSError, ValueError) as exc:
+            return {"config": detectar().model_dump(), "aviso": f"Não foi possível ler a configuração salva: {exc}. Revise e salve novamente."}
+
+    @app.put("/api/config")
+    def set_config(value: Configuracao):
+        config.salvar(value)
+        return {"ok": True}
+
+    @app.get("/api/config/detectar")
+    def detect_config():
+        return detectar()
+
+    @app.post("/api/sistema")
+    async def system_check(value: Configuracao):
+        return await diagnosticar(value)
+
+    @app.get("/api/formatos")
+    def get_formatos():
+        pasta = pasta_projetos()
+        try:
+            itens, aviso = formatos.ler(pasta), ""
+        except (OSError, ValueError) as exc:
+            itens, aviso = [dict(f) for f in formatos.PADRAO], f"Não foi possível ler {formatos.ARQUIVO}: {exc}. Mostrando a lista padrão."
+        try:
+            uso = {}
+            for p in projetos.listar(pasta):
+                uso[p["formato"]] = uso.get(p["formato"], 0) + 1
+        except (OSError, ValueError):
+            uso = {}
+        return {"formatos": [{**f, "projetos": uso.get(f["chave"], 0)} for f in itens], "aviso": aviso,
+                "editavel": formatos._arquivo(pasta) is not None}
+
+    @app.get("/api/formatos/sugestao")
+    def sugestao_formato(nome: str = ""):
+        return {"chave": formatos.chave_sugerida(nome), "sigla": formatos.sigla_sugerida(nome) if nome.strip() else ""}
+
+    @app.post("/api/formatos", status_code=201)
+    def add_formato(value: formatos.Formato):
+        formatos.adicionar(pasta_projetos(), value)
+        return get_formatos()
+
+    @app.delete("/api/formatos/{chave}")
+    def delete_formato(chave: str):
+        formatos.excluir(pasta_projetos(), chave)
+        return get_formatos()
+
+    @app.get("/api/projetos")
+    def projects():
+        return projetos.listar(config.ler().projetos)
+
+    @app.get("/partials/projetos")
+    def project_cards(request: Request, busca: str = "", formato: str = "", status: str = ""):
+        aviso = ""
+        try:
+            all_items = projetos.listar(config.ler().projetos)
+        except (ValueError, OSError) as exc:
+            aviso, all_items = str(exc), []
+        items = [p for p in all_items if busca.casefold() in (p["nome"] + p["titulo"]).casefold()
+                 and (not formato or p["formato"] == formato) and (not status or p["status"] == status)]
+        return templates.TemplateResponse(request=request, name="projetos.html", context={
+            "items": items, "aviso": aviso, "total": len(all_items), "filtrados": bool(busca or formato or status),
+            "revisao": sum(p["status"] == "aguardando_confirmacao" for p in all_items),
+            "andamento": sum(p["status"] == "rodando" for p in all_items)})
+
+    @app.post("/api/projetos", status_code=201)
+    def create_project(value: NovoProjeto):
+        return projetos.criar(config.ler().projetos, value.data, value.formato)
+
+    @app.get("/api/projetos/{nome}")
+    def project(nome: str):
+        root = projetos.raiz_projetos(config.ler().projetos)
+        path = projetos.resolver(root, nome)
+        return {**projetos.resumir(path), "caminho": str(path)}
+
+    @app.post("/api/projetos/{nome}/abrir")
+    def open_project(nome: str):
+        path = projetos.resolver(projetos.raiz_projetos(config.ler().projetos), nome)
+        if os.name != "nt":
+            raise HTTPException(400, "Abrir pasta está disponível no Windows.")
+        os.startfile(path)
+        return {"ok": True}
+
+    @app.get("/api/jobs")
+    def get_jobs():
+        return jobs.listar()
+
+    @app.post("/api/jobs/teste", status_code=201)
+    def new_job():
+        return jobs.criar()
+
+    @app.post("/api/jobs/{job_id}/cancelar")
+    def cancel_job(job_id: str):
+        return jobs.cancelar(job_id)
+
+    @app.post("/api/jobs/{job_id}/reenviar", status_code=201)
+    def retry_job(job_id: str):
+        old = jobs.obter(job_id)
+        if old["status"] in ("pendente", "rodando"):
+            raise HTTPException(409, "Aguarde ou cancele o job antes de reenviar.")
+        return jobs.criar()
+
+    @app.get("/api/jobs/{job_id}/eventos")
+    async def events(job_id: str, request: Request):
+        jobs.obter(job_id)
+        try:
+            cursor = max(0, int(request.headers.get("last-event-id", "0")))
+        except ValueError:
+            cursor = 0
+
+        async def stream():
+            nonlocal cursor
+            while not await request.is_disconnected():
+                for line in jobs.logs(job_id, cursor):
+                    cursor = line["id"]
+                    yield f"id: {cursor}\nevent: log\ndata: {json.dumps(line, ensure_ascii=False)}\n\n"
+                current = jobs.obter(job_id)
+                yield f"event: status\ndata: {json.dumps(current, ensure_ascii=False)}\n\n"
+                if current["status"] in ("feito", "erro", "cancelado"):
+                    yield "event: fim\ndata: {}\n\n"
+                    break
+                await asyncio.sleep(0.4)
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
+
+    return app
+
+
+app = create_app()

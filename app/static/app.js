@@ -1,0 +1,150 @@
+const statusLabel = s => ({pendente:'Na fila',rodando:'Em andamento',feito:'Concluído',erro:'Erro',cancelado:'Cancelado'}[s] || s);
+const formatDate = s => new Date(s).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function api(url, options={}) {
+  const response = await fetch(url, {...options, headers:{'Content-Type':'application/json','X-PM-Request':'1',...options.headers}});
+  const body = await response.json();
+  if (!response.ok) {
+    const detail = Array.isArray(body.detail) ? body.detail.map(e=>e.msg).join('; ') : body.detail;
+    throw new Error(detail || 'Não foi possível concluir a operação.');
+  }
+  return body;
+}
+// ── Sons ────────────────────────────────────────────────────────────────
+// Regras: tudo que é clicável toca um som; nunca dois sons ao mesmo tempo
+// (um som novo corta o anterior com um fade curto); o som do clique vem do
+// elemento (data-sound="open|remove|select|none…", ou o padrão pelo tipo);
+// handlers só tocam sons de RESULTADO (success/error), que substituem o clique.
+const SFX_NOMES = ['click','open','remove','select','error','success','notify'];
+const SFX_VOLUME = {click:.55, open:.5, remove:.4, select:.35, error:.45, success:.45, notify:.6};
+const VOLUME_PADRAO = 40; // % — volume geral inicial (slider nas Configurações)
+const sfx = {
+  enabled:true, volume:VOLUME_PADRAO/100, ctx:null, buffers:{}, html:{}, atual:null, ultimoClique:0,
+  carregar(){
+    try { const v=localStorage.getItem('pm-volume'); if (v!==null && !isNaN(+v)) this.volume=Math.min(1,Math.max(0,+v/100)); } catch {}
+    try { this.ctx = new (window.AudioContext||window.webkitAudioContext)(); } catch { this.ctx = null; }
+    for (const nome of SFX_NOMES) {
+      const url = '/assets/sfx/'+nome+'.wav';
+      const el = new Audio(url); el.preload='auto'; this.html[nome]=el;
+      if (this.ctx) fetch(url).then(r=>r.arrayBuffer()).then(b=>this.ctx.decodeAudioData(b)).then(buf=>{this.buffers[nome]=buf;}).catch(()=>{});
+    }
+  },
+  definirVolume(pct){ this.volume=Math.min(1,Math.max(0,pct/100)); try { localStorage.setItem('pm-volume', String(Math.round(pct))); } catch {} },
+  acordar(){ if (this.ctx && this.ctx.state==='suspended') this.ctx.resume().catch(()=>{}); },
+  parar(){
+    const a = this.atual; this.atual = null; if (!a) return;
+    try {
+      if (a.gain) { const t=this.ctx.currentTime; a.gain.gain.cancelScheduledValues(t); a.gain.gain.setValueAtTime(a.gain.gain.value,t); a.gain.gain.linearRampToValueAtTime(0,t+.03); a.src.stop(t+.035); }
+      else { a.el.pause(); a.el.currentTime=0; }
+    } catch {}
+  },
+  tocar(nome='click'){
+    if (!this.enabled || !SFX_NOMES.includes(nome) || this.volume<=0) return;
+    const ganho = SFX_VOLUME[nome]*this.volume;
+    this.parar();
+    const buf = this.buffers[nome];
+    if (this.ctx && buf) {
+      const iniciar = ()=>{ const src=this.ctx.createBufferSource(); const gain=this.ctx.createGain(); gain.gain.value=ganho; src.buffer=buf; src.connect(gain).connect(this.ctx.destination); src.start(); const item={src,gain}; this.atual=item; src.onended=()=>{ if(this.atual===item) this.atual=null; }; };
+      if (this.ctx.state==='running') iniciar(); else this.ctx.resume().then(iniciar).catch(()=>{});
+    } else {
+      const el = this.html[nome]; if (!el) return;
+      try { el.currentTime=0; el.volume=Math.min(1,ganho); } catch {}
+      el.play().catch(()=>{}); this.atual={el};
+    }
+  },
+  // Som do clique: no máximo um por gesto. Clicar num <label> gera um segundo clique no
+  // campo dele; esse segundo evento (mesmo controle, logo em seguida) não toca de novo.
+  ultimoEl:null,
+  clique(nome, el){
+    const agora=performance.now(), u=this.ultimoEl;
+    const mesmoControle = u && el && (u===el || u.contains(el) || el.contains(u) || u.control===el || el.control===u);
+    if (mesmoControle && agora-this.ultimoClique<150) return;
+    this.ultimoClique=agora; this.ultimoEl=el; this.tocar(nome);
+  }
+};
+function sound(name='click') { sfx.tocar(name); }
+sfx.carregar();
+
+const CLICAVEL = 'button, a[href], [role="button"], summary, label, input, select, textarea, dialog, [data-sound], [x-on\\:click], [\\@click]';
+function somDoElemento(el) {
+  if (el.dataset && el.dataset.sound) return el.dataset.sound;
+  if (el.matches('dialog')) return 'click';                       // clique no fundo fecha o diálogo
+  if (el.matches('.danger, .button.danger')) return 'remove';
+  return 'click';
+}
+document.addEventListener('pointerdown', ()=>sfx.acordar(), true);
+document.addEventListener('keydown', ()=>sfx.acordar(), true);
+document.addEventListener('click', e=>{
+  const el = e.target.closest(CLICAVEL);
+  if (!el || el.matches(':disabled')) return;
+  if (el.matches('dialog') && e.target!==el) return;              // só o fundo do diálogo, não o conteúdo
+  const nome = somDoElemento(el);
+  if (nome==='none') return;
+  sfx.clique(nome, el);
+  // Links que trocam de página: espera o som começar antes de navegar.
+  const a = el.closest('a[href]');
+  if (a && !e.defaultPrevented && e.button===0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !a.target && !a.hasAttribute('download')) {
+    const url = new URL(a.href, location.href);
+    if (url.origin===location.origin && !(url.pathname===location.pathname && url.hash)) { e.preventDefault(); setTimeout(()=>{ location.href=url.href; }, 140); }
+  }
+});
+document.addEventListener('change', e=>{ if (e.target.matches('select, input[type="checkbox"], input[type="radio"], input[type="date"]')) sfx.tocar('select'); });
+document.addEventListener('htmx:responseError', ()=>window.dispatchEvent(new CustomEvent('pm-notify',{detail:{text:'Falha ao atualizar os projetos. Tente novamente.',type:'error'}})));
+document.addEventListener('htmx:sendError', ()=>window.dispatchEvent(new CustomEvent('pm-notify',{detail:{text:'Sem conexão com o aplicativo. Abra novamente pelo Iniciar.bat.',type:'error'}})));
+document.addEventListener('alpine:init', ()=>{
+  Alpine.data('shell', ()=>({
+    muted:false, toast:{text:'',type:''}, toastTimer:null,
+    init(){try{this.muted=localStorage.getItem('pm-muted')==='true';}catch{} sfx.enabled=!this.muted;
+      window.addEventListener('pm-notify', e=>this.notify(e.detail.text,e.detail.type));},
+    toggleSound(){this.muted=!this.muted;if(this.muted)sfx.parar();sfx.enabled=!this.muted;try{localStorage.setItem('pm-muted',String(this.muted));}catch{} if(!this.muted)sound('click');},
+    notify(text,type='success'){this.toast={text,type};sound(type==='error'?'error':'success');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>this.toast.text='',6500);}
+  }));
+  Alpine.data('painel', ()=>({
+    data:'',formato:'Ads',ocupado:false,erro:'',projeto:{},tamanho:'m',modo:'grade',
+    init(){try{const t=localStorage.getItem('pm-cards-tamanho');if(['p','m','g'].includes(t))this.tamanho=t;const m=localStorage.getItem('pm-cards-modo');if(['grade','lista'].includes(m))this.modo=m;}catch{}
+      const sel=this.$root.querySelector('dialog select');if(sel&&sel.options.length&&![...sel.options].some(o=>o.value===this.formato))this.formato=sel.options[0].value;
+      const d=new Date();this.data=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');},
+    get nomePreview(){return this.data ? this.data.slice(2)+'_'+this.formato : 'Escolha a data';},
+    guardarVisao(){try{localStorage.setItem('pm-cards-tamanho',this.tamanho);localStorage.setItem('pm-cards-modo',this.modo);}catch{}},
+    menor(){this.tamanho=({g:'m',m:'p',p:'p'})[this.tamanho];this.guardarVisao();},
+    maior(){this.tamanho=({p:'m',m:'g',g:'g'})[this.tamanho];this.guardarVisao();},
+    alternarModo(){this.modo=this.modo==='lista'?'grade':'lista';this.guardarVisao();},
+    novo(){this.erro='';this.$refs.novoDialog.showModal();},
+    atualizar(){htmx.trigger(document.body,'atualizar');},
+    async criar(){this.ocupado=true;this.erro='';try{const p=await api('/api/projetos',{method:'POST',body:JSON.stringify({data:this.data,formato:this.formato})});this.$refs.novoDialog.close();this.atualizar();this.notify('Projeto '+p.nome+' criado.');}catch(e){this.erro=e.message;sound('error');}finally{this.ocupado=false;}},
+    async detalhes(nome){try{this.projeto=await api('/api/projetos/'+encodeURIComponent(nome));this.$refs.detalheDialog.showModal();}catch(e){this.notify(e.message,'error');}},
+    async abrirPasta(nome){try{await api('/api/projetos/'+encodeURIComponent(nome)+'/abrir',{method:'POST'});}catch(e){this.notify(e.message,'error');}}
+  }));
+  Alpine.data('configuracoes', ()=>({
+    config:{projetos:'',ferramentas:'',biblioteca:'',relatorios:'',entrada_mlabs:''},checks:null,carregando:true,ocupado:false,checando:false,sujo:false,aviso:'',
+    campos:[{key:'projetos',label:'Projetos',help:'Pasta que contém seus projetos e o 1_ProjetoBase.'},{key:'ferramentas',label:'Ferramentas',help:'Scripts locais de edição, transcrição e relatórios.'},{key:'biblioteca',label:'Biblioteca',help:'Trilhas, imagens, vídeos e outros assets de produção.'},{key:'relatorios',label:'Relatórios',help:'Destino das planilhas e resumos mensais.'},{key:'entrada_mlabs',label:'Entrada mLabs · opcional',help:'Pasta de entrada usada no seu fluxo de publicação.'}],
+    ferramentas:[{key:'python',label:'Python',symbol:'Py'},{key:'ffmpeg',label:'FFmpeg',symbol:'▶'},{key:'ffprobe',label:'FFprobe',symbol:'⌕'},{key:'claude',label:'Claude Code',symbol:'✳'},{key:'gpu',label:'GPU NVIDIA',symbol:'▣'},{key:'photoshop',label:'Photoshop',symbol:'Ps'}],
+    volume:Math.round(sfx.volume*100),
+    formatos:[],formatosAviso:'',formatosEditavel:false,excluindo:'',adicionando:false,novoFormato:{nome:'',chave:'',sigla:''},chaveEditada:false,siglaEditada:false,
+    definirVolume(v,previa){sfx.definirVolume(v);if(previa)sfx.tocar('click');},
+    async carregarFormatos(){try{const r=await api('/api/formatos');this.formatos=r.formatos;this.formatosAviso=r.aviso;this.formatosEditavel=r.editavel;}catch(e){this.formatosAviso=e.message;}},
+    async sugerirFormato(){const nome=this.novoFormato.nome.trim();if(!nome){if(!this.chaveEditada)this.novoFormato.chave='';if(!this.siglaEditada)this.novoFormato.sigla='';return;}try{const r=await api('/api/formatos/sugestao?nome='+encodeURIComponent(nome));if(!this.chaveEditada)this.novoFormato.chave=r.chave;if(!this.siglaEditada)this.novoFormato.sigla=r.sigla;}catch{}},
+    async adicionarFormato(){this.adicionando=true;try{const r=await api('/api/formatos',{method:'POST',body:JSON.stringify(this.novoFormato)});this.formatos=r.formatos;this.formatosEditavel=r.editavel;this.notify('Formato '+this.novoFormato.nome+' adicionado.');this.novoFormato={nome:'',chave:'',sigla:''};this.chaveEditada=false;this.siglaEditada=false;}catch(e){this.notify(e.message,'error');}finally{this.adicionando=false;}},
+    async excluirFormato(chave){try{const nome=(this.formatos.find(f=>f.chave===chave)||{}).nome||chave;const r=await api('/api/formatos/'+encodeURIComponent(chave),{method:'DELETE'});this.formatos=r.formatos;this.excluindo='';this.notify('Formato '+nome+' excluído.');}catch(e){this.notify(e.message,'error');}},
+    async init(){this.carregarFormatos();try{const v=await api('/api/config');this.config=v.config;this.aviso=v.aviso;}catch(e){this.aviso=e.message;}finally{this.carregando=false;}},
+    async detectar(){try{this.config=await api('/api/config/detectar');this.sujo=true;this.checks=null;this.notify('Caminhos sugeridos. Confira e salve as alterações.');await this.verificar();}catch(e){this.notify(e.message,'error');}},
+    async salvar(){this.ocupado=true;try{await api('/api/config',{method:'PUT',body:JSON.stringify(this.config)});this.sujo=false;this.aviso='';this.carregarFormatos();this.notify('Configurações salvas neste computador.');}catch(e){this.notify(e.message,'error');}finally{this.ocupado=false;}},
+    async verificar(){this.checando=true;const snapshot=JSON.stringify(this.config);try{const result=await api('/api/sistema',{method:'POST',body:snapshot});if(snapshot===JSON.stringify(this.config))this.checks=result;}catch(e){this.notify(e.message,'error');}finally{this.checando=false;}}
+  }));
+  Alpine.data('jobsPanel', ()=>({
+    items:[],selecionado:null,logs:[],ocupado:false,conectado:false,es:null,timer:null,
+    async init(){await this.carregar();this.timer=setInterval(()=>this.carregar(),2500);},
+    destroy(){clearInterval(this.timer);this.es?.close();},
+    ativo(){return this.selecionado && ['pendente','rodando'].includes(this.selecionado.status);},
+    async carregar(){try{this.items=await api('/api/jobs');if(!this.selecionado&&this.items.length)this.selecionar(this.items[0]);}catch(e){this.notify(e.message,'error');}},
+    selecionar(job){this.es?.close();this.logs=[];this.selecionado=job;this.conectado=false;
+      const source=new EventSource('/api/jobs/'+job.id+'/eventos');this.es=source;
+      source.onopen=()=>this.conectado=true;
+      source.addEventListener('log',event=>{const line=JSON.parse(event.data);if(!this.logs.some(x=>x.id===line.id))this.logs.push(line);this.$nextTick(()=>{this.$refs.console.scrollTop=this.$refs.console.scrollHeight;});});
+      source.addEventListener('status',event=>{const current=JSON.parse(event.data);const previous=this.selecionado.status;this.selecionado=current;this.items=this.items.map(x=>x.id===current.id?current:x);if(previous==='rodando'&&current.status==='feito')sound('success');});
+      source.addEventListener('fim',()=>{source.close();this.conectado=false;});source.onerror=()=>this.conectado=false;
+    },
+    async criar(){this.ocupado=true;try{const job=await api('/api/jobs/teste',{method:'POST'});this.selecionar(job);await this.carregar();}catch(e){this.notify(e.message,'error');}finally{this.ocupado=false;}},
+    async cancelar(){try{this.selecionado=await api('/api/jobs/'+this.selecionado.id+'/cancelar',{method:'POST'});await this.carregar();}catch(e){this.notify(e.message,'error');}},
+    async reenviar(){try{const job=await api('/api/jobs/'+this.selecionado.id+'/reenviar',{method:'POST'});this.selecionar(job);await this.carregar();}catch(e){this.notify(e.message,'error');}}
+  }));
+});
