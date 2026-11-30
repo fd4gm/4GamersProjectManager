@@ -102,3 +102,7 @@ Validado: 27 testes; página aberta; exportação real de novembro/2026 gerou In
 
 ## Bloqueios para o Rodrigo
 - Fase 2 / YouTube: `PermissionError: Renovação de token bloqueada nesta rodada. Execute o login manualmente fora do aplicativo.` O exportador tenta salvar a renovação; a rodada proíbe alterar tokens. Executar `python _ferramentas/youtube/login.py` fora do app e gerar novamente. Instagram/TikTok concluíram sem alteração de credenciais pelo app.
+
+## Fase 3 — renomeação
+Inventário ffprobe, agrupamento temporal com tolerância de 20 s, regras YAML, frame do meio e prévia de áudio, focos múltiplos, nomes ao vivo, prévia confirmada, journal e desfazer. Sugestão de Video1/Video2 para duplicatas longas preserva o projeto anterior. Sincronismo chama o script existente sobre cópias WAV de até 120 s; falhas ficam visíveis para revisão.
+Validado: 31 testes e cópia real de um microfone do Ads dentro de `26-11-26_Teste/.pm/validacoes`, incluindo ffprobe, aplicar e desfazer com conteúdo idêntico. Tela do projeto aberta. A comparação humana de takes de várias câmeras e qualidade da correlação ainda não foi validada; o app não trata horários como prova de sincronismo.

@@ -192,6 +192,12 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def create_project(value: NovoProjeto):
         return projetos.criar(config.ler().projetos, value.data, value.formato)
 
+    @app.get('/api/nome-projeto')
+    def project_name(data: date, formato: str):
+        if formato not in formatos.mapa(pasta_projetos()):
+            raise ValueError('Formato inválido.')
+        return {'nome': projetos.sugerir(pasta_projetos(), data, formato)}
+
     @app.get("/api/projetos/{nome}")
     def project(nome: str):
         root = projetos.raiz_projetos(config.ler().projetos)
@@ -247,6 +253,8 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
                 await asyncio.sleep(0.4)
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
+    from app.rotas_projeto import registrar
+    registrar(app, config, jobs, templates, contexto)
     return app
 
 

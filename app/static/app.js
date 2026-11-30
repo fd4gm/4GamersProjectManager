@@ -156,3 +156,15 @@ document.addEventListener('alpine:init',()=>{
  destroy(){clearTimeout(this.timer)}
  }));
 });
+document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({base:'',dados:{itens:[]},plano:{},erro:'',ocupado:false,pessoas:['Rodrigo','Marcos','Fellipe','Geral'],
+ async init(){this.base='/api/projeto/'+encodeURIComponent(this.$el.dataset.nome);await this.carregar()},
+ async carregar(){try{this.dados=await api(this.base+'/inventario');this.plano=this.dados.plano||{}}catch(e){this.erro=e.message}},
+ async acao(fn){this.erro='';this.ocupado=true;try{await fn();sound('success')}catch(e){this.erro=e.message;sound('error')}finally{this.ocupado=false}},
+ async inventariar(){await this.acao(async()=>{this.dados=await api(this.base+'/inventario',{method:'POST'})})},
+ pessoaNova(){const p=prompt('Nome sem acentos ou espaços');if(p&&/^[A-Za-z0-9]+$/.test(p)&&!this.pessoas.includes(p))this.pessoas.push(p)},
+ nomeFinal(i){const original=i.original.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9_.-]/g,'');if(i.ignorar)return i.original;if(i.audio_ruim)return 'AudioRuim-NaoUsar_'+original;return 'Take'+i.take+'_'+(i.video?'Camera'+i.camera+'-'+i.foco_camera+'_':'')+(i.tem_audio?'Audio'+i.audio+'-'+i.focos_audio.join('-')+'_':'')+original},
+ valido(){return this.dados.itens.length && this.dados.itens.every(i=>i.ignorar||i.audio_ruim||(i.take>0&&(!i.video||(i.camera&&i.foco_camera))&&(!i.tem_audio||(i.audio&&i.focos_audio.length))))},
+ async prever(){await this.acao(async()=>{this.plano=await api(this.base+'/renomear/previa',{method:'POST',body:JSON.stringify({itens:this.dados.itens})});this.$refs.confirmacao.showModal()})},
+ async aplicar(){await this.acao(async()=>{this.plano=await api(this.base+'/renomear/aplicar',{method:'POST',body:JSON.stringify({id:this.plano.id,confirmado:true})});this.$refs.confirmacao.close();await this.carregar()})},
+ async desfazer(){await this.acao(async()=>{await api(this.base+'/renomear/desfazer',{method:'POST',body:JSON.stringify({id:this.plano.id})});await this.inventariar();this.plano={}})}
+})));

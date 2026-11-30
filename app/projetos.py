@@ -81,6 +81,18 @@ def listar(caminho: str) -> list[dict]:
             if NOME.fullmatch(p.name) and p.is_dir() and p.resolve().parent == root]
 
 
+def sugerir(caminho: str, data: date, formato: str) -> str:
+    root = raiz_projetos(caminho)
+    nome = f'{data:%y-%m-%d}_{formato}'
+    longo = formato in formatos_mod.LONGOS or any(f['chave'] == formato and f.get('longo') for f in formatos_mod.ler(caminho))
+    if (root / nome).exists() and longo:
+        numero = 1
+        while (root / f'{nome}-Video{numero}').exists():
+            numero += 1
+        return f'{nome}-Video{numero}'
+    return nome
+
+
 def criar(caminho: str, data: date, formato: str) -> dict:
     root = raiz_projetos(caminho)
     if formato not in formatos_mod.mapa(str(root)):
@@ -95,6 +107,8 @@ def criar(caminho: str, data: date, formato: str) -> dict:
     nome = f"{data:%y-%m-%d}_{formato}"
     destino = root / nome
     with _creation_lock:
+        nome = sugerir(caminho, data, formato)
+        destino = root / nome
         if destino.exists():
             raise FileExistsError("Já existe um projeto com essa data e formato. Nenhum arquivo foi alterado.")
         temporario = root / f".pm-criando-{uuid4().hex}"

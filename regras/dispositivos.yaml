@@ -1,0 +1,5 @@
+- {padrao: '^MVI_\d+\.(MP4|MOV)$', camera: CanonEosR3, audio: Camera}
+- {padrao: '^IMG_\d+\.MOV$', camera: Celular, audio: Celular}
+- {padrao: '^VID_\d{8}_\d{6}\.mp4$', camera: Celular, audio: Celular}
+- {padrao: '^Nova Gravação \d+\.m4a$', camera: '', audio: Microfone}
+- {padrao: '^\d{2}-\d{2}-\d{4} \d{2}\.\d{2}\.wav$', camera: '', audio: Microfone}

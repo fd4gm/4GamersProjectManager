@@ -598,3 +598,6 @@ Janela pywebview 6.2.1 com WebView2, título e ícone local. Iniciador atualiza 
 
 ### Anotações da Fase 2
 Exportadores lidos e chamados sem alteração dos scripts. Adaptador só configura SAIDA e bloqueia gravação dos arquivos de credencial. Cartões e download conferidos; 27 testes passaram, incluindo erro OAuth simulado em temporário. Novembro/2026: Instagram e TikTok gerados de verdade (v1); YouTube pendente por tentativa de gravar token renovado, bloqueada pelo limite da rodada. Resumo via Claude implementado, não executado por faltar YouTube. Continuação para Fase 3 autorizada pela regra de bloqueios da rodada.
+
+### Anotações da Fase 3
+Implementada tela de inventário/renomeação e prévia obrigatória; destinos duplicados e arquivos alterados são recusados. Journal é escrito antes de renomear. Preferências de foco por dispositivo são sugestões. 31 testes passaram. Uma cópia real de áudio do Ads foi inventariada, renomeada e desfeita com comparação de bytes. Validação de múltiplas câmeras e comparação editorial de takes permanecem pendentes; sincronismo está integrado, mas não foi aprovado em material multicâmera nesta rodada. Para duplicatas longas, mantém-se o nome do projeto anterior e sugere-se o próximo VideoN livre (não se move produção).

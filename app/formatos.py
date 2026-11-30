@@ -29,6 +29,7 @@ PADRAO = [
 ]
 # A chave vira o sufixo da pasta (AA-MM-DD_<chave>): sem acento, ç, espaço, "_" ou "-".
 CHAVE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,29}$")
+LONGOS = {'PodCast', 'QuemSouEu', 'RespostaRapida', 'LDP', 'X1Sorte', 'DiaDia', 'TierList'}
 _lock = threading.Lock()
 
 
@@ -36,6 +37,7 @@ class Formato(BaseModel):
     chave: str
     nome: str
     sigla: str = ""
+    longo: bool = False
 
     @field_validator("chave")
     @classmethod

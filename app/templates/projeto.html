@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block content %}
+<section x-data="projetoPanel" data-nome="{{ nome }}">
+ <div class="page-heading"><div><span class="eyebrow">PRODUÇÃO</span><h1 class="project-name">{{ nome }}</h1><p>Revise os takes e focos antes de iniciar a edição.</p></div><button class="button" @click="inventariar()" :disabled="ocupado">Atualizar inventário</button></div>
+ <p class="error" x-text="erro"></p><p x-show="ocupado">Processando mídias…</p><button class="button" :disabled="ocupado || !dados.itens.length" @click="acao(async()=>{dados=await api(base+'/sincronizar',{method:'POST'})})">Conferir sincronismo por áudio (120 s)</button>
+ <div class="panel" x-show="dados.premiere"><strong>Atenção aos links do Premiere</strong><p>Este projeto contém um .prproj. Renomear exigirá localizar novamente as mídias no Premiere.</p></div>
+ <div class="rename-list"><template x-for="item in dados.itens" :key="item.id"><article class="panel rename-row">
+  <div><img x-show="item.video" :src="item.video ? base+'/preview/'+item.id : ''" alt="Frame do meio" loading="lazy"><audio x-show="item.tem_audio" controls preload="none" :src="base+'/preview/'+item.id+'?audio=true'"></audio></div>
+  <div><strong class="project-name" x-text="item.original"></strong><p><span x-text="Math.round(item.duracao)+' s'"></span> · <span x-text="item.horario"></span></p>
+   <div class="rename-fields"><label>Take <input type="number" min="1" max="999" x-model.number="item.take"></label>
+   <label x-show="item.video">Câmera <input list="cameras" x-model="item.camera"></label><label x-show="item.video">Foco da câmera <input list="pessoas" x-model="item.foco_camera"></label>
+   <label x-show="item.tem_audio">Origem do áudio <select x-model="item.audio"><option>Camera</option><option>Celular</option><option>Microfone</option></select></label></div>
+   <div x-show="item.tem_audio"><span>Focos do áudio</span><template x-for="p in pessoas"><label class="inline"><input type="checkbox" :value="p" x-model="item.focos_audio"><span x-text="p"></span></label></template><button class="text-button" @click="pessoaNova()">+ pessoa</button></div>
+   <label class="inline"><input type="checkbox" x-model="item.ignorar">Não usar / manter nome</label><label class="inline"><input type="checkbox" x-model="item.audio_ruim">AudioRuim-NaoUsar</label>
+   <code x-text="nomeFinal(item)"></code><p class="error" x-text="item.sync_aviso || ''"></p><p x-show="item.offset!==undefined">Offset: <span x-text="item.offset"></span> s</p>
+  </div>
+ </article></template></div>
+ <datalist id="cameras"><option>CanonEosR3</option><option>Celular</option></datalist><datalist id="pessoas"><template x-for="p in pessoas"><option :value="p"></option></template></datalist>
+ <button class="button primary" data-sound="open" @click="prever()" :disabled="ocupado || !valido()">Revisar renomeação</button>
+ <button class="button danger" @click="desfazer()" x-show="plano.status==='feito' || plano.status==='erro_parcial'">Desfazer última renomeação</button>
+ <dialog x-ref="confirmacao"><h2>Confirmar os nomes</h2><p>Os arquivos abaixo serão renomeados. Um registro permitirá desfazer.</p><p x-show="plano.premiere">Os links do Premiere precisarão ser atualizados.</p><template x-for="m in plano.movimentos"><p><code x-text="m.antes"></code> → <code x-text="m.depois"></code></p></template><button class="button" @click="$refs.confirmacao.close()">Voltar</button><button class="button primary" @click="aplicar()" :disabled="ocupado">Aplicar nomes</button></dialog>
+ <div id="pipeline-projeto">{% block pipeline %}{% endblock %}</div>
+</section>
+{% endblock %}
