@@ -87,9 +87,22 @@ def contexto_producao(projeto, cfg):
 
 async def editar(projeto, cfg, etapa, log, extra=None):
     dados = {**contexto_producao(projeto, cfg), **(extra or {})}
+    if etapa not in dados['regra']['etapas']:
+        raise ValueError('Etapa desativada neste formato.')
+    if etapa in ('motion','melhores_cortes'):
+        from app.biblioteca import referencia, permitidos
+        from app.render import fonte
+        dados['fonte']=str(fonte(projeto,'cortes' if etapa=='motion' else 'render'))
+        dados['referencia']=referencia(projeto,cfg,dados['regra']['chave'])
+        dados['biblioteca']=permitidos(cfg.biblioteca,dados['regra'])
+        gravar_json(projeto/'.pm/biblioteca.json',{'itens':dados['biblioteca']})
+        if etapa=='melhores_cortes' and not dados['regra']['longo']:
+            raise ValueError('Melhores cortes exige um formato longo.')
     midias.estado(projeto, etapa, 'rodando')
     try:
         value = await chamar(projeto, etapa, dados, Artefatos, log, local=True)
+        if etapa in ('motion','melhores_cortes') and not any(Path(p).suffix.lower()=='.mp4' for p in value.arquivos):
+            raise ValueError('A etapa precisa entregar um MP4 real.')
         if etapa == 'cortes' and not {'.xml', '.mp4'}.issubset({Path(p).suffix.lower() for p in value.arquivos}):
             raise ValueError('O corte precisa entregar XML e MP4; consulte o log e continue a sessão no terminal.')
         for relativo in value.arquivos:

@@ -32,6 +32,10 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     relatorios = Relatorios(config, data_dir or dados_locais())
     jobs.handlers['relatorio'] = relatorios.gerar
     jobs.handlers['resumo'] = relatorios.resumo
+    async def indexar_biblioteca(payload,log):
+        from app.biblioteca import indexar
+        await indexar(config.ler().biblioteca,log)
+    jobs.handlers['biblioteca']=indexar_biblioteca
 
     @asynccontextmanager
     async def lifespan(app):
@@ -97,6 +101,24 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     @app.get('/relatorios')
     def reports_page(request: Request):
         return templates.TemplateResponse(request=request, name='relatorios.html', context=contexto(request, 'relatorios'))
+
+    @app.get('/biblioteca')
+    def library_page(request: Request):
+        return templates.TemplateResponse(request=request,name='biblioteca.html',context=contexto(request,'biblioteca'))
+
+    @app.get('/api/biblioteca')
+    def library():
+        from app.biblioteca import ler
+        return ler(config.ler().biblioteca)
+
+    @app.post('/api/biblioteca/indexar')
+    def library_index():
+        return jobs.criar('biblioteca',{},'Indexar Biblioteca')
+
+    @app.put('/api/biblioteca/copyright')
+    def library_copyright(value: dict):
+        from app.biblioteca import copyright
+        return copyright(config.ler().biblioteca,value['arquivo'],value['copyright'])
 
     @app.post('/api/relatorios')
     def new_report(value: dict):

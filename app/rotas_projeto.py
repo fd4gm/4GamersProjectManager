@@ -22,6 +22,9 @@ def registrar(app, config, jobs, templates, contexto):
         etapa = payload['etapa']
         if etapa == 'formato':
             await identificar(path, config.ler(), log)
+        elif etapa == 'render':
+            from app.render import renderizar
+            await renderizar(path, log)
         else:
             await editar(path, config.ler(), etapa, log)
     jobs.handlers['producao'] = produzir_job
@@ -39,11 +42,24 @@ def registrar(app, config, jobs, templates, contexto):
         from app.producao import contexto_producao
         path = projeto(nome)
         exigir_renomeado(path)
-        if etapa not in ('formato','cortes'):
+        if etapa not in ('formato','cortes','motion','render','melhores_cortes'):
             raise ValueError('Etapa indisponível.')
         if etapa != 'formato':
             contexto_producao(path, config.ler())
         return jobs.criar('producao', {'nome':nome,'caminho':str(path),'etapa':etapa}, etapa + ' · ' + nome)
+
+    @router.get('/api/projeto/{nome}/referencias')
+    def referencias(nome: str):
+        root=Path(config.ler().biblioteca)/'Videos/Referencias_ClaudeMotion'
+        return {'opcoes':sorted(p.name for p in root.glob('Referencia_*') if p.is_dir()),
+                'atual':midias.ler(projeto(nome)/'.pm/motion_referencia.json',{})}
+
+    @router.post('/api/projeto/{nome}/referencia')
+    def referencia(nome: str,value: dict):
+        from app.biblioteca import referencia
+        formato=midias.ler(projeto(nome)/'.pm/formato.json',{}).get('formato')
+        if not formato: raise ValueError('Confirme o formato primeiro.')
+        return referencia(projeto(nome),config.ler(),formato,value.get('nome','Aleatoria'))
 
     @router.post('/api/projeto/{nome}/formato/confirmar')
     def confirmar(nome: str, value: dict):

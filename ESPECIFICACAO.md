@@ -608,3 +608,7 @@ Implementados gate de renomeação, seleção de melhor áudio, fila/SSE, transc
 ## Anotações da Fase 5 — formato e cortes
 Identificação com evidência e confiança, confirmação editável, regras de formato compartilhadas e jobs Claude com sessões retomáveis. Artefatos são conferidos no disco; cortes exigem XML e MP4. Permissões locais limitam ferramentas e destinos de escrita.
 Validado: 39 testes. Cópia de QuemSouEu identificada com confiança 0,9; skill configurada gerou duas versões XML/MP4 de 31,899 s a partir de 60 s, com CUDA/NVENC. O trecho contém bastidores e foi mantido explicitamente para testar a montagem; não é um corte editorial aprovado. Uma câmera apenas: troca multicâmera e aprovação humana continuam pendentes.
+
+## Anotações da Fase 6 — biblioteca, motion e render
+Índice com tipo/tags/duração/copyright e revisão manual preservada; filtro de trilhas livres e bloqueio Witcher/Toguro. Referência persistida, com exceção X1 anterior. Jobs de motion e melhores cortes chamam as skills locais; render final usa CUDA/NVENC, BELOW_NORMAL e versão livre em Exports.
+Validado: 41 testes; API e tela da Biblioteca abertas sem erro JavaScript após correção; índice real com 1.186 itens. O teste curto de Ads está em execução e seu resultado será incluído no resumo final. Não existe pasta PodCast nesta cópia dos projetos: aceite real de melhores cortes pendente de mídia de teste desse formato. As classificações por nome são heurísticas, não verificação jurídica da licença.
