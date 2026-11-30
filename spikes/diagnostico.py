@@ -1,6 +1,5 @@
 """Inventário de leitura da Fase 0; não abre mídias nem altera projetos."""
 import importlib.metadata
-import importlib.util
 import json
 import os
 from pathlib import Path
