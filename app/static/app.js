@@ -179,3 +179,12 @@ document.addEventListener('alpine:init',()=>Alpine.data('publicacaoPanel',()=>({
  async extrair(){await this.executar(async()=>{this.frame=(await api(this.base+'/imagem/frame',{method:'POST',body:JSON.stringify({segundos:this.segundos})})).arquivo})},
  async importar(file){if(!file)return;await this.executar(async()=>{if(file.size>28000000)throw Error('PNG excede 28 MB');const data=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});this.importado=(await api(this.base+'/imagem/importar',{method:'POST',body:JSON.stringify({png:data,convidado:this.convidado})})).arquivo})}
 })));
+
+document.addEventListener('alpine:init',()=>Alpine.data('agendaPanel',()=>({mes:new Date().toISOString().slice(0,7),dados:{itens:[],slots:[]},erro:'',
+ async executar(fn){this.erro='';try{await fn()}catch(e){this.erro=e.message;sound('error')}},
+ async carregar(){await this.executar(async()=>{this.dados=await api('/api/agenda?mes='+this.mes)})},
+ dias(){const [y,m]=this.mes.split('-').map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>this.mes+'-'+String(i+1).padStart(2,'0'))},
+ async consultar(){await this.executar(async()=>{await api('/api/agenda/consultar',{method:'POST'});location.href='/jobs'})},
+ async salvar(item,pular=false){await this.executar(async()=>{await api('/api/agenda/'+item.id,{method:'PUT',body:JSON.stringify({...item,pular})});await this.carregar();sound('success')})},
+ async aprovar(item){await this.executar(async()=>{await api('/api/agenda/'+item.id,{method:'PUT',body:JSON.stringify(item)});await api('/api/agenda/'+item.id+'/aprovar',{method:'POST'});await this.carregar();sound('success')})}
+})));

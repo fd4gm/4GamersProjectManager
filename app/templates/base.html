@@ -32,6 +32,7 @@
  <nav aria-label="Navegação principal" hx-boost="true">
   <a href="/relatorios" class="nav-link {{ 'active' if page == 'relatorios' }}">{{ icon('list') }} Relatórios</a>
   <a href="/biblioteca" class="nav-link {{ 'active' if page == 'biblioteca' }}">{{ icon('folder') }} Biblioteca</a>
+  <a href="/agenda" class="nav-link {{ 'active' if page == 'agenda' }}">{{ icon('clock') }} Agenda</a>
   <a href="/" class="nav-link {{ 'active' if page == 'painel' }}" {% if page == 'painel' %}aria-current="page"{% endif %}>{{ icon('grid') }} Projetos <span class="nav-dot"></span></a>
   <a href="/jobs" class="nav-link {{ 'active' if page == 'jobs' }}" {% if page == 'jobs' %}aria-current="page"{% endif %}>{{ icon('jobs') }} Fila de jobs</a>
   <a href="/configuracoes" class="nav-link {{ 'active' if page == 'config' }}" {% if page == 'config' %}aria-current="page"{% endif %}>{{ icon('settings') }} Configurações</a>

@@ -1,0 +1,15 @@
+fuso: America/Sao_Paulo
+longos:
+  produzido_desafio:
+    - {dia: qui, hora: '17:00'}
+    - {dia: ter, hora: '17:00', ativo: false}
+  podcast:
+    - {dia: dom, hora: '10:00'}
+curtos:
+  desafio:
+    - {dias: [ter, qui, sex, dom], hora: '10:00'}
+  podcast_cortes:
+    - {dias: [seg, ter, qua, qui, sex], hora: '18:00'}
+    - {dias: [sab, dom], hora: '13:00'}
+redes_curtos: [instagram_reels, youtube_shorts, tiktok]
+perfis: [4Gamers]

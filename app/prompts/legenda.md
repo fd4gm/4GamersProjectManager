@@ -1,0 +1,1 @@
+Crie a legenda do post deste vídeo curto da 4Gamers com base somente na transcrição final: 1–3 frases curtas e poucas hashtags, sem emojis, sem clichês ou fatos inventados. Não publique nem acesse serviços externos. Retorne somente JSON {"legenda":"..."}. O usuário revisará antes de aprovar.

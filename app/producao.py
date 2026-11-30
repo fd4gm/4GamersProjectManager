@@ -24,6 +24,9 @@ class Artefatos(BaseModel):
 
 def extrair_json(text):
     text = text.strip()
+    blocos=re.findall(r'```json\s*([\s\S]*?)```',text)
+    if len(blocos)==1:
+        return json.loads(blocos[0])
     if '<resultado>' in text:
         text = text.split('<resultado>', 1)[1].split('</resultado>', 1)[0]
     if text.startswith('```'):
@@ -38,6 +41,7 @@ def prompt(nome, dados):
 async def chamar(projeto, etapa, dados, modelo, log, local=False):
     leitura=['Read','Skill'] if etapa=='textos' else ['Read']
     if etapa=='episodio': leitura=['Read','ToolSearch','mcp__youtube-4gamers__listar_videos','mcp__claude_ai_mLabs__list_scheduled_posts']
+    if etapa=='agenda': leitura=['ToolSearch','mcp__claude_ai_mLabs__list_profiles','mcp__claude_ai_mLabs__list_scheduled_posts']
     result = await rodar_job_claude(projeto, prompt(etapa, dados),
         ['Skill','Read','Glob','Grep','Bash','Write','Edit'] if local else leitura,
         local=local, retomar=dados.get('retomar'), timeout=1800 if local else 180, on_message=log)
