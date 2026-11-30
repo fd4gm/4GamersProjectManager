@@ -14,6 +14,65 @@ def registrar(app, config, jobs, templates, contexto):
         await transcrever(projeto(payload['nome']), config.ler().ferramentas, log, payload.get('limite'))
     jobs.handlers['transcrever'] = transcricao_job
 
+    async def produzir_job(payload, log):
+        from app.producao import identificar, editar
+        path = projeto(payload['nome'])
+        if str(path) != payload['caminho']:
+            raise ValueError('A pasta de projetos mudou desde a criação do job.')
+        etapa = payload['etapa']
+        if etapa == 'formato':
+            await identificar(path, config.ler(), log)
+        else:
+            await editar(path, config.ler(), etapa, log)
+    jobs.handlers['producao'] = produzir_job
+
+    @router.get('/api/projeto/{nome}/estado')
+    def status(nome: str):
+        path = projeto(nome)
+        return {'estado': midias.ler(path / '.pm/estado.json', {}),
+                'formato': midias.ler(path / '.pm/formato.json', {}),
+                'resultados': {etapa: midias.ler(path / f'.pm/{etapa}.json', {}) for etapa in ('cortes','motion','render','melhores_cortes')}}
+
+    @router.post('/api/projeto/{nome}/etapa/{etapa}')
+    def executar_etapa(nome: str, etapa: str):
+        from app.transcricao import exigir_renomeado
+        from app.producao import contexto_producao
+        path = projeto(nome)
+        exigir_renomeado(path)
+        if etapa not in ('formato','cortes'):
+            raise ValueError('Etapa indisponível.')
+        if etapa != 'formato':
+            contexto_producao(path, config.ler())
+        return jobs.criar('producao', {'nome':nome,'caminho':str(path),'etapa':etapa}, etapa + ' · ' + nome)
+
+    @router.post('/api/projeto/{nome}/formato/confirmar')
+    def confirmar(nome: str, value: dict):
+        from app.producao import confirmar_formato
+        return confirmar_formato(projeto(nome), config.ler(), value.get('formato'))
+
+    @router.get('/api/projeto/{nome}/resultado')
+    def arquivo(nome: str, arquivo: str):
+        root = projeto(nome)
+        path = (root / arquivo).resolve()
+        if not path.is_relative_to(root) or not path.is_file() or path.suffix.lower() not in ('.mp4','.xml','.png','.psd','.srt'):
+            raise HTTPException(404, 'Resultado não disponível.')
+        return FileResponse(path, filename=path.name)
+
+    @router.post('/api/projeto/{nome}/continuar/{etapa}')
+    def continuar(nome: str, etapa: str):
+        import os, re, shutil, subprocess
+        if etapa not in ('formato','cortes','motion','melhores_cortes','textos'):
+            raise ValueError('Etapa inválida.')
+        root = projeto(nome)
+        ident = midias.ler(root / f'.pm/{etapa}_sessao.json', {}).get('session_id', '')
+        if not re.fullmatch('[a-zA-Z0-9-]{1,100}', ident):
+            raise ValueError('Sessão Claude ainda não disponível.')
+        cli = shutil.which('claude')
+        if not cli:
+            raise ValueError('Claude não encontrado.')
+        subprocess.Popen([cli, '--resume', ident], cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE if os.name=='nt' else 0)
+        return {'ok':True}
+
     @router.post('/api/projeto/{nome}/transcrever')
     def transcrever(nome: str):
         from app.transcricao import exigir_renomeado

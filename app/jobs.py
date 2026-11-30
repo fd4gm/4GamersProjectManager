@@ -19,6 +19,7 @@ class Jobs:
         self.worker: asyncio.Task | None = None
         self.handlers = {}
         self.active = {}
+        self.loop = None
 
     def db(self):
         conn = sqlite3.connect(self.path, timeout=10)
@@ -74,7 +75,8 @@ class Jobs:
     def cancelar(self, job_id):
         self.obter(job_id)
         if job_id in self.active:
-            self.active[job_id].cancel()
+            if self.loop:
+                self.loop.call_soon_threadsafe(self.active[job_id].cancel)
         with closing(self.db()) as conn, conn:
             changed = conn.execute("UPDATE jobs SET status='cancelado' WHERE id=? AND status IN ('pendente','rodando')", (job_id,)).rowcount
             if changed:
@@ -130,6 +132,7 @@ class Jobs:
                     break
 
     async def iniciar(self):
+        self.loop = asyncio.get_running_loop()
         self.preparar()
         self.worker = asyncio.create_task(self.executar())
 

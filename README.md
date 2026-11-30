@@ -110,3 +110,7 @@ Validado: 31 testes e cópia real de um microfone do Ads dentro de `26-11-26_Tes
 ## Fase 4 — transcrição
 Fila de transcrição bloqueada antes da renomeação; seleção de microfone por take, WAV 16 kHz, Whisper CUDA, diarização CUDA, comparação com perfis pelo `quem_fala.py` existente e leitura na tela. Desconhecidos aparecem como Fellipe/Outro. Saídas em execuções separadas de `CorteAuto/transcricao`.
 Validação real: cópia de 60 s do Ads no projeto Teste; Whisper large-v3 gerou 13 segmentos (3 s de inferência); pyannote rodou em CUDA (39 s); reconhecimento retornou Rodrigo/Marcos. A exatidão editorial das identidades não foi auditada por uma pessoa. 34 testes passaram. Em outro PC execute `instalar-midia.bat`; requer NVIDIA/CUDA e acesso aos modelos Hugging Face. Referência de instalação CUDA: https://pytorch.org/get-started/previous-versions/ .
+
+## Fase 5 — formato e cortes
+Identificação com evidência e confiança, confirmação editável, regras de formato compartilhadas e jobs Claude com sessões retomáveis. Artefatos são conferidos no disco; cortes exigem XML e MP4. Permissões locais limitam ferramentas e destinos de escrita.
+Validado: 39 testes. Cópia de QuemSouEu identificada com confiança 0,9; skill configurada gerou duas versões XML/MP4 de 31,899 s a partir de 60 s, com CUDA/NVENC. O trecho contém bastidores e foi mantido explicitamente para testar a montagem; não é um corte editorial aprovado. Uma câmera apenas: troca multicâmera e aprovação humana continuam pendentes.

@@ -170,6 +170,11 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         formatos.excluir(pasta_projetos(), chave)
         return get_formatos()
 
+    @app.put('/api/formatos')
+    def update_formato(value: formatos.Formato):
+        formatos.editar(pasta_projetos(), value)
+        return get_formatos()
+
     @app.get("/api/projetos")
     def projects():
         return projetos.listar(config.ler().projetos)

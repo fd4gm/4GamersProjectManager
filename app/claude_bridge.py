@@ -6,7 +6,8 @@ from pathlib import Path
 import shutil
 from uuid import uuid4
 
-from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query, HookMatcher
+from app.permissoes_claude import criar_hook
 
 
 @dataclass
@@ -22,6 +23,7 @@ async def rodar_job_claude(
     projeto: Path, prompt: str, ferramentas: list[str],
     modo: str = "dontAsk", retomar: str | None = None,
     timeout: float = 180,
+    local: bool = False, on_message=None,
 ) -> ResultadoJob:
     """Fase 0: ferramentas explicitamente permitidas, sem autorização genérica.
 
@@ -41,10 +43,12 @@ async def rodar_job_claude(
     resultado = ResultadoJob(job_id, None, "erro", "SDK não retornou resultado final.", log)
     options = ClaudeAgentOptions(
         cwd=projeto, cli_path=cli, setting_sources=["user", "project"],
-        tools=["ToolSearch", "Skill"], skills="all",
+        tools=["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"] if local else ["ToolSearch", "Skill", "Read"], skills="all",
         permission_mode="dontAsk", allowed_tools=ferramentas,
-        disallowed_tools=["Bash", "Write", "Edit", "Agent"],
-        resume=retomar, max_turns=8,
+        disallowed_tools=["Agent", "WebFetch", "WebSearch"] if local else ["Bash", "Write", "Edit", "Agent"],
+        strict_mcp_config=local,
+        hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto)], on_failure='block')]} if local else None,
+        resume=retomar, max_turns=50 if local else 8,
         env={"PYTHONIOENCODING": "utf-8"},
     )
     with log.open("x", encoding="utf-8") as stream:
@@ -55,7 +59,10 @@ async def rodar_job_claude(
                     entry = {"tipo": type(message).__name__, "mensagem": payload}
                     stream.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
                     stream.flush()
-                    print(json.dumps(entry, ensure_ascii=False, default=str), flush=True)
+                    if on_message:
+                        on_message(json.dumps(entry, ensure_ascii=False, default=str))
+                    if not on_message:
+                        print(json.dumps(entry, ensure_ascii=False, default=str), flush=True)
                     if isinstance(message, ResultMessage):
                         resultado.session_id = message.session_id
                         resultado.status = "erro" if message.is_error else "feito"

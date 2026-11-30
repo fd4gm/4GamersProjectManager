@@ -11,6 +11,7 @@ import threading
 import unicodedata
 
 from pydantic import BaseModel, field_validator
+from typing import Literal
 
 from app.estado import gravar_json
 
@@ -38,6 +39,13 @@ class Formato(BaseModel):
     nome: str
     sigla: str = ""
     longo: bool = False
+    postar: bool = False
+    thumbs: bool = False
+    musica: Literal['sem_copyright', 'qualquer'] = 'sem_copyright'
+    etapas: list[str] = []
+    skill_cortes: str = 'anthropic-skills:edição-cortes-fellipe3'
+    calendario: str = 'produzido_desafio'
+    dicas: str = ''
 
     @field_validator("chave")
     @classmethod
@@ -86,12 +94,44 @@ def _arquivo(pasta_projetos: str) -> Path | None:
 def ler(pasta_projetos: str) -> list[dict]:
     path = _arquivo(pasta_projetos)
     if path is None or not path.exists():
-        return [dict(f) for f in PADRAO]
+        return [com_regras(f) for f in PADRAO]
     data = json.loads(path.read_text(encoding="utf-8"))
-    itens = [Formato.model_validate(f).model_dump() for f in data.get("formatos", [])]
+    itens = [Formato.model_validate(com_regras(f)).model_dump() for f in data.get("formatos", [])]
     for item in itens:
         item["sigla"] = item["sigla"] or sigla_sugerida(item["nome"])
     return itens
+
+
+def com_regras(item):
+    chave = item['chave']
+    longo = chave in LONGOS
+    etapas = ['transcrever', 'formato', 'cortes', 'biblioteca', 'motion', 'render']
+    if longo:
+        etapas += ['textos', 'thumbs', 'melhores_cortes']
+    if chave not in ('Ads', 'CTAs', 'Viral'):
+        etapas += ['agendar']
+    if chave == 'Viral':
+        etapas = []
+    return {**Formato(chave=chave,nome=item['nome']).model_dump(), 'longo': longo,
+            'postar': longo, 'thumbs': longo, 'etapas': etapas,
+            'musica': 'sem_copyright' if longo else 'qualquer',
+            'calendario': 'podcast' if chave == 'PodCast' else 'produzido_desafio', **item}
+
+
+def regra(pasta, chave):
+    return next((f for f in ler(str(pasta)) if f['chave'] == chave), None)
+
+
+def editar(pasta, value):
+    with _lock:
+        itens = ler(pasta)
+        if not any(f['chave'] == value.chave for f in itens):
+            raise ValueError('Formato desconhecido.')
+        if value.chave in ('Ads', 'CTAs') and (value.postar or value.thumbs):
+            raise ValueError('Ads e CTAs não têm postagem ou thumbnails.')
+        if value.chave == 'Viral' and value.etapas:
+            raise ValueError('Viral apenas organiza; não executa edição automática.')
+        _gravar(pasta, [value.model_dump() if f['chave'] == value.chave else f for f in itens])
 
 
 def mapa(pasta_projetos: str) -> dict[str, str]:

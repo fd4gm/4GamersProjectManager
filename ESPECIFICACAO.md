@@ -604,3 +604,7 @@ Implementada tela de inventário/renomeação e prévia obrigatória; destinos d
 
 ### Anotações da Fase 4
 Implementados gate de renomeação, seleção de melhor áudio, fila/SSE, transcrição e diarização CUDA, reconhecimento pelos perfis existentes e tela de leitura. Validação real em cópia de 60 s: Whisper large-v3 na GPU, 13 segmentos; diarização CUDA em 39 s; perfis retornaram Rodrigo/Marcos. Desconhecidos usam Fellipe/Outro. O reconhecimento do script é probabilístico e sua precisão em vozes de bastidor permanece para revisão humana. 34 testes passaram. Dependências de mídia em instalador separado; torch/torchaudio 2.11.0+cu128 confirmado com CUDA disponível. Nenhum perfil ou token foi editado.
+
+## Anotações da Fase 5 — formato e cortes
+Identificação com evidência e confiança, confirmação editável, regras de formato compartilhadas e jobs Claude com sessões retomáveis. Artefatos são conferidos no disco; cortes exigem XML e MP4. Permissões locais limitam ferramentas e destinos de escrita.
+Validado: 39 testes. Cópia de QuemSouEu identificada com confiança 0,9; skill configurada gerou duas versões XML/MP4 de 31,899 s a partir de 60 s, com CUDA/NVENC. O trecho contém bastidores e foi mantido explicitamente para testar a montagem; não é um corte editorial aprovado. Uma câmera apenas: troca multicâmera e aprovação humana continuam pendentes.
