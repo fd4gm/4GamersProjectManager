@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -16,6 +16,7 @@ from app.config import ConfigStore, Configuracao, dados_locais, detectar
 from app.jobs import Jobs
 from app import formatos, projetos
 from app.sistema import diagnosticar
+from app.relatorios import Relatorios
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +29,9 @@ class NovoProjeto(BaseModel):
 def create_app(config_path: Path | None = None, data_dir: Path | None = None, intervalo: float = 1) -> FastAPI:
     config = ConfigStore(config_path)
     jobs = Jobs((data_dir or dados_locais()) / "jobs.db", intervalo)
+    relatorios = Relatorios(config, data_dir or dados_locais())
+    jobs.handlers['relatorio'] = relatorios.gerar
+    jobs.handlers['resumo'] = relatorios.resumo
 
     @asynccontextmanager
     async def lifespan(app):
@@ -89,6 +93,32 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     @app.get("/jobs")
     def jobs_page(request: Request):
         return templates.TemplateResponse(request=request, name="jobs.html", context=contexto(request, "jobs"))
+
+    @app.get('/relatorios')
+    def reports_page(request: Request):
+        return templates.TemplateResponse(request=request, name='relatorios.html', context=contexto(request, 'relatorios'))
+
+    @app.post('/api/relatorios')
+    def new_report(value: dict):
+        result = relatorios.criar(value.get('mes', ''))
+        return {**result, 'job': jobs.criar('relatorio', {'id': result['id']}, 'Relatório ' + result['mes'])}
+
+    @app.get('/api/relatorios/{ident}')
+    def get_report(ident: str):
+        return relatorios.ler(ident)
+
+    @app.post('/api/relatorios/{ident}/resumo')
+    def report_summary(ident: str):
+        relatorios.ler(ident)
+        return jobs.criar('resumo', {'id': ident}, 'Resumo mensal')
+
+    @app.get('/api/relatorios/{ident}/{rede}/arquivo')
+    def report_file(ident: str, rede: str):
+        value = relatorios.ler(ident)['redes'][rede]
+        path = Path(value.get('arquivo', '')).resolve()
+        if not path.is_relative_to(Path(config.ler().relatorios).resolve()) or not path.is_file():
+            raise HTTPException(404, 'Planilha indisponível.')
+        return FileResponse(path, filename=path.name)
 
     @app.get("/api/config")
     def get_config():
@@ -193,7 +223,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         old = jobs.obter(job_id)
         if old["status"] in ("pendente", "rodando"):
             raise HTTPException(409, "Aguarde ou cancele o job antes de reenviar.")
-        return jobs.criar()
+        return jobs.criar(old['tipo'], json.loads(old['payload']), old['nome'])
 
     @app.get("/api/jobs/{job_id}/eventos")
     async def events(job_id: str, request: Request):

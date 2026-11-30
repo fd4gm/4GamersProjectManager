@@ -1,5 +1,6 @@
 """Fila local persistente. Nesta fase, executa somente o teste de contagem."""
 import asyncio
+import json
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,8 @@ class Jobs:
         self.path = path
         self.intervalo = intervalo
         self.worker: asyncio.Task | None = None
+        self.handlers = {}
+        self.active = {}
 
     def db(self):
         conn = sqlite3.connect(self.path, timeout=10)
@@ -37,6 +40,10 @@ class Jobs:
                 );
                 CREATE INDEX IF NOT EXISTS logs_job ON logs(job_id, id);
             """)
+            columns = {r[1] for r in conn.execute('PRAGMA table_info(jobs)')}
+            for name, default in [('tipo', 'teste'), ('payload', '{}')]:
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'")
             for row in conn.execute("SELECT id FROM jobs WHERE status='rodando'").fetchall():
                 conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)",
                              (row["id"], agora(), "Execução interrompida pelo encerramento do aplicativo. Reenvie para tentar novamente."))
@@ -57,15 +64,17 @@ class Jobs:
         with closing(self.db()) as conn:
             return [dict(row) for row in conn.execute("SELECT * FROM logs WHERE job_id=? AND id>? ORDER BY id", (job_id, desde))]
 
-    def criar(self):
+    def criar(self, tipo='teste', payload=None, nome='Teste de contagem'):
         job_id = uuid4().hex
         with closing(self.db()) as conn, conn:
-            conn.execute("INSERT INTO jobs(id,nome,status,criado) VALUES(?,?,?,?)", (job_id, "Teste de contagem", "pendente", agora()))
+            conn.execute("INSERT INTO jobs(id,nome,status,criado,tipo,payload) VALUES(?,?,?,?,?,?)", (job_id, nome, "pendente", agora(), tipo, json.dumps(payload or {})))
             conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), "Na fila. Este teste não altera suas mídias."))
         return self.obter(job_id)
 
     def cancelar(self, job_id):
         self.obter(job_id)
+        if job_id in self.active:
+            self.active[job_id].cancel()
         with closing(self.db()) as conn, conn:
             changed = conn.execute("UPDATE jobs SET status='cancelado' WHERE id=? AND status IN ('pendente','rodando')", (job_id,)).rowcount
             if changed:
@@ -88,6 +97,30 @@ class Jobs:
                 await asyncio.sleep(0.2)
                 continue
             job_id = row["id"]
+            job = self.obter(job_id)
+            if job['tipo'] != 'teste':
+                if not self.atualizar(job_id, 'rodando', 0, 'Iniciando ' + job['nome']):
+                    continue
+                async def run_handler():
+                    handler = self.handlers.get(job['tipo'])
+                    if handler is None:
+                        raise ValueError('Executor indisponível: ' + job['tipo'])
+                    await handler(json.loads(job['payload']), lambda msg: self.atualizar(job_id, 'rodando', 0, str(msg)))
+                task = asyncio.create_task(run_handler())
+                self.active[job_id] = task
+                try:
+                    await task
+                    self.atualizar(job_id, 'feito', 100, 'Concluído.')
+                except asyncio.CancelledError:
+                    if self.obter(job_id)['status'] != 'cancelado':
+                        raise
+                except Exception as exc:
+                    self.atualizar(job_id, 'erro', 0, str(exc))
+                    with closing(self.db()) as conn, conn:
+                        conn.execute('UPDATE jobs SET erro=? WHERE id=?', (str(exc), job_id))
+                finally:
+                    self.active.pop(job_id, None)
+                continue
             if not self.atualizar(job_id, "rodando", 0, "Iniciando contagem de 1 até 10."):
                 continue
             for number in range(1, 11):

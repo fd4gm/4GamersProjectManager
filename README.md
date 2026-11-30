@@ -95,3 +95,10 @@ Seguir [index-1.html](ReferenciasVisuais/index-1.html) e [index-2.html](Referenc
 ## Etapa A — janela própria
 Implementada e aberta neste PC com o título 4Gamers Project Manager; servidor independente reutilizado. Ícone ICO derivado do PNG local, menus de contexto desativados pelo backend WebView2 em modo normal. 24 testes passaram. Fechar a janela mantém o servidor. Documentação consultada: https://pywebview.flowrl.com/api/ .
 
+
+## Fase 2 — relatórios
+Tela de relatórios com mês, três cartões independentes, download, comando/código/stdout/stderr e diagnóstico. Fila persistente executa os exportadores existentes com destino configurado; cancelar interrompe o subprocesso. Resumo opcional usa Claude, exige três planilhas e não sobrescreve resumo existente.
+Validado: 27 testes; página aberta; exportação real de novembro/2026 gerou Instagram e TikTok v1 em `_relatorios`. YouTube bloqueou a gravação do token renovado. Resumo real pendente pela falta da terceira planilha.
+
+## Bloqueios para o Rodrigo
+- Fase 2 / YouTube: `PermissionError: Renovação de token bloqueada nesta rodada. Execute o login manualmente fora do aplicativo.` O exportador tenta salvar a renovação; a rodada proíbe alterar tokens. Executar `python _ferramentas/youtube/login.py` fora do app e gerar novamente. Instagram/TikTok concluíram sem alteração de credenciais pelo app.

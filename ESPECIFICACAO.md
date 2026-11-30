@@ -595,3 +595,6 @@ Verificação executada em 30/11/2026 neste PC:
 ### Anotações da Etapa A
 Janela pywebview 6.2.1 com WebView2, título e ícone local. Iniciador atualiza dependências mesmo com servidor já rodando. Edge é reserva somente se WebView2 não estiver disponível. Janela nativa aberta de verdade e health conferido; 24 testes passaram.
 
+
+### Anotações da Fase 2
+Exportadores lidos e chamados sem alteração dos scripts. Adaptador só configura SAIDA e bloqueia gravação dos arquivos de credencial. Cartões e download conferidos; 27 testes passaram, incluindo erro OAuth simulado em temporário. Novembro/2026: Instagram e TikTok gerados de verdade (v1); YouTube pendente por tentativa de gravar token renovado, bloqueada pelo limite da rodada. Resumo via Claude implementado, não executado por faltar YouTube. Continuação para Fase 3 autorizada pela regra de bloqueios da rodada.

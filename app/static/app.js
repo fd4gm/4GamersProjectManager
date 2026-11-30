@@ -148,3 +148,11 @@ document.addEventListener('alpine:init', ()=>{
     async reenviar(){try{const job=await api('/api/jobs/'+this.selecionado.id+'/reenviar',{method:'POST'});this.selecionar(job);await this.carregar();}catch(e){this.notify(e.message,'error');}}
   }));
 });
+document.addEventListener('alpine:init',()=>{
+ Alpine.data('relatoriosPanel',()=>({mes:new Date().toISOString().slice(0,7),dados:{},erro:'',ocupado:false,timer:null,
+ async init(){const id=localStorage.getItem('pm-relatorio'); if(id){try{this.dados=await api('/api/relatorios/'+id);this.poll()}catch{}}},
+ async gerar(){this.erro='';try{this.dados=await api('/api/relatorios',{method:'POST',body:JSON.stringify({mes:this.mes})});localStorage.setItem('pm-relatorio',this.dados.id);this.poll()}catch(e){this.erro=e.message;sound('error')}},
+ poll(){clearTimeout(this.timer);this.ocupado=Object.values(this.dados.redes||{}).some(r=>['pendente','rodando'].includes(r.status));if(this.ocupado)this.timer=setTimeout(async()=>{try{this.dados=await api('/api/relatorios/'+this.dados.id);this.poll()}catch(e){this.erro=e.message;this.ocupado=false}},1500)},
+ destroy(){clearTimeout(this.timer)}
+ }));
+});

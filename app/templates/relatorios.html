@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<section x-data="relatoriosPanel">
+ <div class="page-heading"><div><span class="eyebrow">MÉTRICAS DO CANAL</span><h1>Relatórios mensais</h1><p>Dados direto das redes. O mLabs não oferece métricas por vídeo.</p></div></div>
+ <div class="panel"><label>Mês <input type="month" x-model="mes"></label><button class="button primary" @click="gerar()" :disabled="ocupado">Gerar relatório</button><a class="button" href="/jobs" hx-boost="true">Ver logs na fila</a><p class="error" x-text="erro"></p></div>
+ <div class="report-grid"><template x-for="rede in ['youtube','instagram','tiktok']"><article class="panel">
+  <h2 x-text="rede === 'youtube' ? 'YouTube' : rede === 'instagram' ? 'Instagram' : 'TikTok'"></h2>
+  <p class="pill" x-text="statusLabel(dados.redes?.[rede]?.status || 'pendente')"></p>
+  <template x-if="dados.redes?.[rede]?.arquivo"><a class="button" :href="'/api/relatorios/'+dados.id+'/'+rede+'/arquivo'" download>Baixar planilha</a></template>
+  <p x-text="dados.redes?.[rede]?.diagnostico || ''"></p>
+  <details x-show="dados.redes?.[rede]?.comando"><summary>Comando e saída completa</summary><pre x-text="dados.redes?.[rede]?.comando"></pre><p>Código: <span x-text="dados.redes?.[rede]?.codigo"></span></p><pre x-text="dados.redes?.[rede]?.stdout"></pre><pre class="error" x-text="dados.redes?.[rede]?.stderr"></pre></details>
+ </article></template></div>
+<button class="button" x-show="dados.id" :disabled="ocupado" @click="api('/api/relatorios/'+dados.id+'/resumo',{method:'POST'}).then(()=>location.href='/jobs').catch(e=>erro=e.message)">Resumo do mês com Claude</button>
+</section>
+{% endblock %}

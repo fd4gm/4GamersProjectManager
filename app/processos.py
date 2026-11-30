@@ -1,0 +1,20 @@
+"""Subprocessos sem shell, UTF-8, prioridade baixa e cancelamento."""
+import asyncio
+import os
+import subprocess
+
+
+async def executar(cmd, cwd=None, timeout=3600):
+    flags = (subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW) if os.name == 'nt' else 0
+    proc = await asyncio.create_subprocess_exec(*map(str, cmd), cwd=cwd,
+        env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'},
+        creationflags=flags, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), timeout)
+    except (asyncio.CancelledError, TimeoutError):
+        if proc.returncode is None:
+            proc.kill()
+        await proc.wait()
+        raise
+    return {'comando': subprocess.list2cmdline(list(map(str, cmd))), 'codigo': proc.returncode,
+            'stdout': out.decode('utf-8', 'replace'), 'stderr': err.decode('utf-8', 'replace')}

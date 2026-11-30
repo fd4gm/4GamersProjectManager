@@ -30,6 +30,7 @@
  <a class="brand" href="/" hx-boost="true" aria-label="4Gamers Project Manager"><img src="/assets/logo-4gamers.png" alt="4Gamers"><span>Project Manager<small>ESTÚDIO 4GAMERS</small></span></a>
  <div class="nav-caption">SEU ESPAÇO DE PRODUÇÃO</div>
  <nav aria-label="Navegação principal" hx-boost="true">
+  <a href="/relatorios" class="nav-link {{ 'active' if page == 'relatorios' }}">{{ icon('list') }} Relatórios</a>
   <a href="/" class="nav-link {{ 'active' if page == 'painel' }}" {% if page == 'painel' %}aria-current="page"{% endif %}>{{ icon('grid') }} Projetos <span class="nav-dot"></span></a>
   <a href="/jobs" class="nav-link {{ 'active' if page == 'jobs' }}" {% if page == 'jobs' %}aria-current="page"{% endif %}>{{ icon('jobs') }} Fila de jobs</a>
   <a href="/configuracoes" class="nav-link {{ 'active' if page == 'config' }}" {% if page == 'config' %}aria-current="page"{% endif %}>{{ icon('settings') }} Configurações</a>
