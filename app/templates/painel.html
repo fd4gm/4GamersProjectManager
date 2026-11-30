@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% block content %}
 <div x-data="painel">
+<section x-data="{avisos:[],timer:null,async init(){this.avisos=(await api('/api/notificacoes')).itens;this.timer=setInterval(async()=>{this.avisos=(await api('/api/notificacoes')).itens},5000)},destroy(){clearInterval(this.timer)}}"><template x-for="aviso in avisos"><p class="notice"><a :href="'/projeto/'+encodeURIComponent(aviso.projeto)" x-text="aviso.projeto+' · '+aviso.mensagem"></a></p></template></section>
 <section class="page-heading"><div><div class="eyebrow">DO BRUTO AO PRÓXIMO VÍDEO</div><h1>Seus projetos<span class="accent">.</span></h1><p>Tudo no lugar para a próxima criação.</p></div><button class="button primary" data-sound="open" @click="novo()">{{ icon('plus') }} Novo projeto</button></section>
 <div class="section-label"><h2>Visão geral</h2><div class="view-controls" role="group" aria-label="Exibição dos projetos">
   <span class="caption" x-text="modo==='lista' ? 'Lista com detalhes' : ({p:'Cards pequenos',m:'Cards médios',g:'Cards grandes'})[tamanho]"></span>

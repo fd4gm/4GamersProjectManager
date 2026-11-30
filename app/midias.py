@@ -184,6 +184,7 @@ def aplicar(projeto, ident):
         except Exception:
             plano['status'] = 'erro_parcial'
             gravar_json(journal, plano)
+            gravar_json(projeto / '.pm/renomear_previa.json', plano)
             raise
         plano['status'] = 'feito'
         gravar_json(journal, plano)
@@ -193,6 +194,8 @@ def aplicar(projeto, ident):
             if not i['ignorar'] and not i['audio_ruim']:
                 prefs[i['camera'] or i['audio']] = {k: i[k] for k in ('foco_camera', 'focos_audio')}
         gravar_json(projeto.parent / '_preferencias_dispositivos.json', prefs)
+        from app.pipeline import invalidar
+        invalidar(projeto)
         estado(projeto, 'renomear', 'feito', journal=journal.name)
         return plano
 
@@ -215,6 +218,9 @@ def desfazer(projeto, ident):
             gravar_json(path, plano)
         plano['status'] = 'desfeito'
         gravar_json(path, plano)
+        gravar_json(projeto / '.pm/renomear_previa.json', plano)
+        from app.pipeline import invalidar
+        invalidar(projeto)
         estado(projeto, 'renomear', 'aguardando_confirmacao')
         return plano
 

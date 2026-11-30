@@ -1,10 +1,39 @@
-﻿# 4Gamers Project Manager
+# 4Gamers Project Manager
+
+## Rodada automática — resumo
+
+**Versão 0.9.0 de teste**, com envio de redes sociais exclusivamente simulado. Os módulos estão implementados; os aceites editoriais e limitações abaixo não equivalem a aprovação para produção.
+
+| Etapa | Entrega e validação real |
+|---|---|
+| A | Janela própria WebView2, logo e servidor independente; abertura real neste PC. |
+| 2 | Instagram e TikTok de novembro/2026 gerados. YouTube bloqueado pela proibição de renovar token; resumo real depende dele. |
+| 3 | Inventário, prévia, renomeação e desfazer testados em cópia. Sincronismo multicâmera ainda exige conferência. |
+| 4 | Whisper e diarização CUDA em cópia de 60 s; falantes visíveis. Identidades precisam de revisão editorial. |
+| 5 | Identificação QuemSouEu e XML/MP4 reais em cópia de 60 s. Corte de bastidores de teste, não aprovado editorialmente. |
+| 6 | Biblioteca real com 1.186 itens, referências e jobs de motion/cortes. Motion Ads de 59,99 s gerado; montagem final precisou de recuperação direta após interrupção do SDK. Falta aceite autônomo completo e mídia PodCast para melhores cortes. |
+| 7 | Três PNGs 1920×1080 e PSD editável X1 gerados e inspecionados em cópia, com máscaras e recortes diferentes. Textos do teste eram manuais; consulta real de episódio/textos e classificação semântica dos recortes ainda precisam de validação. |
+| 8 | Agenda, calendário e aprovação simulada testados. Consulta somente leitura validada com 39 agendamentos de 4Gamers; zero publicações. |
+| 9 | Watchdog de 30 s, aviso real com áudio sintético e pipeline que para nas confirmações; retomada e deduplicação testadas. |
+
+**Verificação:** 49 testes passaram; JavaScript verificado e telas Biblioteca, Projeto e Agenda conferidas no navegador. Testes de mídia somente no projeto Teste. Modelo PSD, mídias de produção, scripts externos e credenciais não foram alterados pela rodada.
+
+**Para o Rodrigo:** testar com cópias multicâmera, revisar cortes/máscaras, confirmar episódios e licenças das trilhas e fornecer um PodCast de teste. O índice de recortes marca expressões como “revisar”; a reserva sem Photoshop é rasterizada e usa recortes do modelo. A inclusão de um terceiro convidado no PSD exige ajuste manual. Thumbnail personalizada, descrição e A/B reais do mLabs têm schema pendente; esta versão não envia posts.
+
+**YouTube:** o exportador tentou renovar o token e foi bloqueado: `PermissionError: Renovação de token bloqueada nesta rodada. Execute o login manualmente fora do aplicativo.` Executar o login oficial das ferramentas fora do app e tentar o relatório novamente.
+
+### Usar e atualizar em outros PCs
+
+1. Clone `https://github.com/fd4gm/4GamersProjectManager.git` ou atualize a cópia existente com [Atualizar.bat](Atualizar.bat). Ele usa `git pull --ff-only`, preserva alterações locais e recusa atualização com jobs ativos.
+2. Dê dois cliques em [Iniciar.bat](Iniciar.bat). A instalação inicial é automática; Python 3.12 e WebView2 precisam estar disponíveis.
+3. Ajuste os caminhos em Configurações. Para CUDA, use [instalar-midia.bat](instalar-midia.bat); para thumbs, [instalar-thumbs.bat](instalar-thumbs.bat), Photoshop e o modelo de pose. Claude Code, login/skills e ferramentas externas precisam existir em cada PC.
+4. Não copie venv, banco de jobs ou credenciais entre PCs. Formatos, projetos e estado acompanham a pasta sincronizada. **Use um PC por projeto de cada vez**; a fila é local, não distribuída pelo Nextcloud.
 
 Aplicativo local para organizar edição e publicação. Construção por fases conforme a [especificação](ESPECIFICACAO.md).
 
 ## Estado atual
 
-**Fase 1 implementada.** Painel com projetos reais, criação a partir do modelo, configurações por computador e fila de testes com logs ao vivo.
+**Versão de teste até a Fase 9.** Painel, renomeação, processamento em fila, biblioteca, textos/thumbs, agenda simulada e pipeline, com os limites do resumo acima.
 
 ## Abrir o aplicativo
 
@@ -19,14 +48,14 @@ Ao abrir novamente, o iniciador reutiliza o servidor existente. Fechar a janela 
 ### O que está disponível
 
 - **Projetos:** lista as pastas com data/formato, mais recentes primeiro; busca, filtros, leitura do estado existente, detalhes e abertura no Explorador. Projetos sem estado aparecem como **Não iniciado**; o app não deduz que um vídeo já foi editado apenas pela existência de arquivos.
-- **Novo projeto:** data e formato, prévia do nome e cópia de `1_ProjetoBase`, preservando o modelo. Cria `.pm/estado.json` com renomeação aguardando confirmação. Duplicidade é recusada; sufixos automáticos de múltiplos vídeos ficam para a Fase 3.
+- **Novo projeto:** data e formato, prévia do nome e cópia de `1_ProjetoBase`, preservando o modelo. Cria `.pm/estado.json` com renomeação aguardando confirmação. Longos repetidos no dia recebem o próximo sufixo VideoN livre.
 - **Configurações:** salvar pastas, sugerir caminhos do Nextcloud e verificar existência/escrita e ferramentas do sistema. Detectar não salva automaticamente. A entrada mLabs é opcional.
 - **Fila de jobs:** teste que conta até 10, progresso, cancelamento, reenvio e histórico via SSE. Os jobs ficam no SQLite; uma execução interrompida pelo encerramento do servidor aparece como erro na próxima abertura, e pode ser reenviada.
 - **Exibição dos projetos:** botões para diminuir/aumentar os cards (pequeno, médio, grande) e modo lista com detalhes (etapa, progresso, status, erro); a escolha fica salva no navegador.
 - **Formatos de vídeo:** adicionar e excluir nas Configurações. A lista fica em `<pasta de projetos>/_formatos.json` (compartilhada pelo Nextcloud entre os PCs); sem o arquivo, vale a lista padrão. O nome na pasta é sugerido sem acento/ç/espaço. Excluir um formato não mexe nos projetos que já existem.
 - **Interface:** tema das referências, logo local e sons de interação. Trocar entre Projetos, Fila de jobs e Configurações não recarrega a página (htmx boost), então o som não é cortado. Volume geral no slider das Configurações (padrão 40%) e opção de silenciar no topo, ambos salvos no navegador.
 
-As etapas de transcrição/edição, relatórios, agenda e postagem ainda pertencem às próximas fases. O botão de teste não chama o Claude nem processa mídias.
+O botão de contagem não chama o Claude nem processa mídias. Os botões de produção usam ferramentas locais e o login Claude do computador. A Agenda permanece em modo simulado.
 
 ### Onde os dados ficam
 
@@ -127,3 +156,7 @@ A cópia independente de smart objects usa placedLayerMakeCopy, conforme exemplo
 ## Fase 8 — agenda simulada
 Calendário YAML editável nas Configurações, slots ativos em America/Sao_Paulo, ocupação remota e reservas locais, fila por projeto, editar/pular/aprovar, legendas dos curtos pela transcrição. Elegibilidade exclui Ads/CTAs, testes, intermediários e inserts. Aprovação percorre prepare → PUT → completed → create_post exclusivamente em simulador sem HTTP; repetições preservam o mesmo recibo. Nenhuma configuração habilita envio real.
 Validado: 46 testes; Agenda aberta sem erros JavaScript, 30 dias de novembro; consulta real somente leitura retornou 39 agendamentos futuros do perfil exatamente 4Gamers. A resposta veio com prosa e um bloco JSON: parser corrigido e resultado reprocessado sem repetir consulta. Upload/postagem reais não executados por determinação desta rodada. Descrição, thumbnail e A/B reais do mLabs continuam sem schema confirmado, mostrados como pendências no recibo. Revisar as propostas e legendas antes de qualquer uso futuro fora do simulador.
+
+## Fase 9 — monitor e pipeline
+Watchdog por polling (compatível com pastas sincronizadas), novas mídias estáveis por 30 s, ignora proxies/temporários, enfileira inventário e avisa no painel. Não renomeia automaticamente. Pipeline usa etapas centrais dos formatos, exige renomeação, para nas confirmações e verifica artefatos antes de pular etapas. Um worker global limita produção pesada; cliques repetidos no mesmo projeto retornam o job existente. Cancelamento de subprocessos Windows encerra a árvore iniciada pelo job. Reconfiguração de pasta invalida jobs antigos.
+Validado: 49 testes, incluindo estabilidade e alteração durante cópia, exclusão de proxies, gate de renomeação, pausa/retomada, falha registrada e deduplicação. Teste real com áudio sintético no projeto Teste: inventário automático e notificação após estabilidade. O fluxo completo editorial de várias câmeras até melhores cortes ainda depende dos aceites humanos e de mídia PodCast disponível. Trabalhar em um único PC por projeto de cada vez: Nextcloud não é uma fila distribuída.

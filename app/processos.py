@@ -13,7 +13,11 @@ async def executar(cmd, cwd=None, timeout=3600, env=None):
         out, err = await asyncio.wait_for(proc.communicate(), timeout)
     except (asyncio.CancelledError, TimeoutError):
         if proc.returncode is None:
-            proc.kill()
+            if os.name=='nt':
+                killer=await asyncio.create_subprocess_exec('taskkill','/PID',str(proc.pid),'/T','/F',creationflags=subprocess.CREATE_NO_WINDOW,
+                    stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
+                await killer.wait()
+            else:proc.kill()
         await proc.wait()
         raise
     return {'comando': subprocess.list2cmdline(list(map(str, cmd))), 'codigo': proc.returncode,

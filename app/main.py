@@ -36,13 +36,17 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         from app.biblioteca import indexar
         await indexar(config.ler().biblioteca,log)
     jobs.handlers['biblioteca']=indexar_biblioteca
+    from app.monitor import Monitor
+    monitor=Monitor(config,jobs,data_dir or dados_locais())
 
     @asynccontextmanager
     async def lifespan(app):
         await jobs.iniciar()
+        await monitor.iniciar()
         try:
             yield
         finally:
+            await monitor.parar()
             await jobs.parar()
 
     app = FastAPI(title="4Gamers Project Manager", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -84,7 +88,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
 
     @app.get("/api/health")
     def health():
-        return {"app": "4GamersPM", "versao": "0.1.0", "fase": 1, "workspace": str(ROOT)}
+        return {"app": "4GamersPM", "versao": "0.9.0-teste", "fase": 9, "workspace": str(ROOT)}
 
     @app.get("/")
     def painel(request: Request):
@@ -110,6 +114,12 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def library():
         from app.biblioteca import ler
         return ler(config.ler().biblioteca)
+
+    @app.get('/api/notificacoes')
+    def notificacoes():
+        from app import midias
+        root=Path(config.ler().projetos)
+        return {'itens':[i for i in monitor.avisos()['itens'] if midias.ler(root/i['projeto']/'.pm/estado.json',{}).get('etapas',{}).get('renomear',{}).get('status')=='aguardando_confirmacao']}
 
     @app.post('/api/biblioteca/indexar')
     def library_index():
@@ -286,6 +296,19 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     registrar_publicacao(app,config,jobs)
     from app.rotas_agenda import registrar as registrar_agenda
     registrar_agenda(app,config,jobs,templates,contexto)
+    async def pipeline_job(payload,log):
+        from app.pipeline import executar
+        path=projetos.resolver(projetos.raiz_projetos(config.ler().projetos),payload['nome'])
+        if str(path)!=payload['caminho']:raise ValueError('A pasta de projetos mudou.')
+        await executar(path,config.ler(),log,jobs.handlers['publicacao'],payload.get('um_passo',False))
+    jobs.handlers['pipeline']=pipeline_job
+
+    @app.post('/api/projeto/{nome}/pipeline')
+    def pipeline_start(nome:str,value:dict):
+        from app.transcricao import exigir_renomeado
+        path=projetos.resolver(projetos.raiz_projetos(config.ler().projetos),nome)
+        exigir_renomeado(path)
+        return jobs.criar('pipeline',{'nome':nome,'caminho':str(path),'um_passo':value.get('um_passo',False)},'Pipeline · '+nome)
     return app
 
 

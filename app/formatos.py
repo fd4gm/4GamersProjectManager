@@ -31,6 +31,7 @@ PADRAO = [
 # A chave vira o sufixo da pasta (AA-MM-DD_<chave>): sem acento, ç, espaço, "_" ou "-".
 CHAVE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,29}$")
 LONGOS = {'PodCast', 'QuemSouEu', 'RespostaRapida', 'LDP', 'X1Sorte', 'DiaDia', 'TierList'}
+ETAPAS={'transcrever','formato','cortes','biblioteca','motion','render','textos','thumbs','melhores_cortes','agendar'}
 _lock = threading.Lock()
 
 
@@ -46,6 +47,12 @@ class Formato(BaseModel):
     skill_cortes: str = 'anthropic-skills:edição-cortes-fellipe3'
     calendario: str = 'produzido_desafio'
     dicas: str = ''
+
+    @field_validator('etapas')
+    @classmethod
+    def etapas_validas(cls,value):
+        if len(value)!=len(set(value)) or any(e not in ETAPAS for e in value):raise ValueError('Etapas duplicadas ou desconhecidas.')
+        return value
 
     @field_validator("chave")
     @classmethod
@@ -131,6 +138,7 @@ def editar(pasta, value):
             raise ValueError('Ads e CTAs não têm postagem ou thumbnails.')
         if value.chave == 'Viral' and value.etapas:
             raise ValueError('Viral apenas organiza; não executa edição automática.')
+        if value.longo and value.musica!='sem_copyright':raise ValueError('Vídeos longos usam somente músicas livres.')
         _gravar(pasta, [value.model_dump() if f['chave'] == value.chave else f for f in itens])
 
 

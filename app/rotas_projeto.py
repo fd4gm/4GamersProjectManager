@@ -8,9 +8,12 @@ def registrar(app, config, jobs, templates, contexto):
     router = APIRouter()
     def projeto(nome):
         return projetos.resolver(projetos.raiz_projetos(config.ler().projetos), nome)
+    def exigir_ocioso(nome):
+        if jobs.projeto_ocupado(nome):raise HTTPException(409,'Aguarde ou cancele o job deste projeto antes de alterar as mídias ou o formato.')
 
     async def transcricao_job(payload, log):
         from app.transcricao import transcrever
+        if str(projeto(payload['nome']))!=payload.get('caminho'):raise ValueError('Pasta de projetos mudou; crie um novo job.')
         await transcrever(projeto(payload['nome']), config.ler().ferramentas, log, payload.get('limite'))
     jobs.handlers['transcrever'] = transcricao_job
 
@@ -63,6 +66,7 @@ def registrar(app, config, jobs, templates, contexto):
 
     @router.post('/api/projeto/{nome}/formato/confirmar')
     def confirmar(nome: str, value: dict):
+        exigir_ocioso(nome)
         from app.producao import confirmar_formato
         return confirmar_formato(projeto(nome), config.ler(), value.get('formato'))
 
@@ -93,7 +97,7 @@ def registrar(app, config, jobs, templates, contexto):
     def transcrever(nome: str):
         from app.transcricao import exigir_renomeado
         exigir_renomeado(projeto(nome))
-        return jobs.criar('transcrever', {'nome': nome}, 'Transcrição · ' + nome)
+        return jobs.criar('transcrever', {'nome': nome,'caminho':str(projeto(nome))}, 'Transcrição · ' + nome)
 
     @router.get('/api/projeto/{nome}/transcricao')
     def ler_transcricao(nome: str):
@@ -111,24 +115,29 @@ def registrar(app, config, jobs, templates, contexto):
 
     @router.post('/api/projeto/{nome}/inventario')
     async def atualizar(nome: str):
+        exigir_ocioso(nome)
         return await midias.inventariar(projeto(nome))
 
     @router.post('/api/projeto/{nome}/renomear/previa')
     def previa(nome: str, value: dict):
+        exigir_ocioso(nome)
         return midias.planejar(projeto(nome), value.get('itens', []))
 
     @router.post('/api/projeto/{nome}/sincronizar')
     async def sync(nome: str):
+        exigir_ocioso(nome)
         return await midias.sincronizar(projeto(nome), config.ler().ferramentas)
 
     @router.post('/api/projeto/{nome}/renomear/aplicar')
     def aplicar(nome: str, value: dict):
+        exigir_ocioso(nome)
         if value.get('confirmado') is not True:
             raise HTTPException(400, 'Confirme a prévia na tela.')
         return midias.aplicar(projeto(nome), value.get('id', ''))
 
     @router.post('/api/projeto/{nome}/renomear/desfazer')
     def desfazer(nome: str, value: dict):
+        exigir_ocioso(nome)
         return midias.desfazer(projeto(nome), value.get('id', ''))
 
     @router.get('/api/projeto/{nome}/preview/{ident}')

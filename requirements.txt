@@ -12,3 +12,4 @@ mcp==2.3.0
 PyYAML==6.0.4
 tzdata==2026.6
 claude-agent-sdk==0.2.189
+watchdog==7.1.1

@@ -63,7 +63,12 @@ async def rodar_job_claude(
                     stream.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
                     stream.flush()
                     if on_message:
-                        on_message(json.dumps(entry, ensure_ascii=False, default=str))
+                        # O JSONL mantém o registro integral; SSE não transporta imagens base64 ou assinaturas de raciocínio.
+                        resumo={'tipo':entry['tipo']}
+                        if isinstance(payload,dict):
+                            resumo['session_id']=resultado.session_id
+                            resumo['conteudo']=[{k:v for k,v in bloco.items() if k in ('text','name','input','is_error')} for bloco in payload.get('content',[]) if isinstance(bloco,dict)] if isinstance(payload.get('content'),list) else str(payload.get('result',payload.get('subtype','')))
+                        on_message(json.dumps(resumo,ensure_ascii=False,default=str)[:6000])
                     if not on_message:
                         print(json.dumps(entry, ensure_ascii=False, default=str), flush=True)
                     if isinstance(message, ResultMessage):

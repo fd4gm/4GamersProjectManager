@@ -1,4 +1,4 @@
-"""Fila local persistente. Nesta fase, executa somente o teste de contagem."""
+"""Fila persistente e serial: no máximo um job de produção por vez."""
 import asyncio
 import json
 from contextlib import closing
@@ -61,6 +61,10 @@ class Jobs:
             raise KeyError("Job não encontrado.")
         return dict(row)
 
+    def projeto_ocupado(self,nome):
+        with closing(self.db()) as conn:
+            return any(json.loads(row['payload']).get('nome')==nome for row in conn.execute("SELECT payload FROM jobs WHERE status IN ('pendente','rodando')"))
+
     def logs(self, job_id, desde=0):
         with closing(self.db()) as conn:
             return [dict(row) for row in conn.execute("SELECT * FROM logs WHERE job_id=? AND id>? ORDER BY id", (job_id, desde))]
@@ -68,8 +72,14 @@ class Jobs:
     def criar(self, tipo='teste', payload=None, nome='Teste de contagem'):
         job_id = uuid4().hex
         with closing(self.db()) as conn, conn:
+            conn.execute('BEGIN IMMEDIATE')
+            if tipo!='teste':
+                for row in conn.execute("SELECT * FROM jobs WHERE status IN ('pendente','rodando')"):
+                    antigo=json.loads(row['payload']);novo=payload or {}
+                    if (novo.get('nome') and novo.get('nome')==antigo.get('nome')) or (tipo==row['tipo'] and antigo==novo):
+                        return dict(row)
             conn.execute("INSERT INTO jobs(id,nome,status,criado,tipo,payload) VALUES(?,?,?,?,?,?)", (job_id, nome, "pendente", agora(), tipo, json.dumps(payload or {})))
-            conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), "Na fila. Este teste não altera suas mídias."))
+            conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), "Na fila. Acompanhe os resultados e as confirmações na tela do projeto."))
         return self.obter(job_id)
 
     def cancelar(self, job_id):

@@ -38,7 +38,7 @@
   <a href="/configuracoes" class="nav-link {{ 'active' if page == 'config' }}" {% if page == 'config' %}aria-current="page"{% endif %}>{{ icon('settings') }} Configurações</a>
  </nav>
  <div class="sidebar-note"><span class="mini-icon">{{ icon('folder') }}</span><strong>Seu estúdio, no seu PC.</strong><p>Projetos e arquivos continuam nas suas pastas.</p><span class="pill mint"><i></i> Ambiente local</span></div>
- <div class="sidebar-bottom"><span>4Gamers PM <small>v0.1</small></span><span class="muted">Feito para o nosso fluxo.</span></div>
+ <div class="sidebar-bottom"><span>4Gamers PM <small>v0.9 · teste</small></span><span class="muted">Feito para o nosso fluxo.</span></div>
 </aside>
 <div class="workspace"><header class="topbar"><div><span class="muted">Estúdio</span><span class="slash">/</span><strong>{{ {'painel':'Projetos', 'jobs':'Fila de jobs', 'config':'Configurações', 'projeto':'Projeto', 'biblioteca':'Biblioteca', 'relatorios':'Relatórios', 'agenda':'Agenda'}.get(page, 'Produção') }}</strong></div><div class="top-actions"><span class="connection"><i></i> Neste computador</span><button class="icon-button" data-sound="none" @click="toggleSound()" :aria-label="muted ? 'Ativar sons' : 'Silenciar sons'" :title="muted ? 'Ativar sons' : 'Silenciar sons'" :class="{'is-muted':muted}" :aria-pressed="!muted">{{ icon('volume') }}<span x-text="muted ? 'Off' : 'On'"></span></button><div class="avatar" title="Estúdio 4Gamers">4G</div></div></header>
 <main id="conteudo">{% block content %}{% endblock %}</main>
