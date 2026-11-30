@@ -9,6 +9,21 @@ def registrar(app, config, jobs, templates, contexto):
     def projeto(nome):
         return projetos.resolver(projetos.raiz_projetos(config.ler().projetos), nome)
 
+    async def transcricao_job(payload, log):
+        from app.transcricao import transcrever
+        await transcrever(projeto(payload['nome']), config.ler().ferramentas, log, payload.get('limite'))
+    jobs.handlers['transcrever'] = transcricao_job
+
+    @router.post('/api/projeto/{nome}/transcrever')
+    def transcrever(nome: str):
+        from app.transcricao import exigir_renomeado
+        exigir_renomeado(projeto(nome))
+        return jobs.criar('transcrever', {'nome': nome}, 'Transcrição · ' + nome)
+
+    @router.get('/api/projeto/{nome}/transcricao')
+    def ler_transcricao(nome: str):
+        return midias.ler(projeto(nome) / '.pm/transcricao.json', {'takes': []})
+
     @router.get('/projeto/{nome}')
     def tela(nome: str, request: Request):
         path = projeto(nome)

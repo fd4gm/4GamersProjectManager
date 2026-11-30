@@ -106,3 +106,7 @@ Validado: 27 testes; página aberta; exportação real de novembro/2026 gerou In
 ## Fase 3 — renomeação
 Inventário ffprobe, agrupamento temporal com tolerância de 20 s, regras YAML, frame do meio e prévia de áudio, focos múltiplos, nomes ao vivo, prévia confirmada, journal e desfazer. Sugestão de Video1/Video2 para duplicatas longas preserva o projeto anterior. Sincronismo chama o script existente sobre cópias WAV de até 120 s; falhas ficam visíveis para revisão.
 Validado: 31 testes e cópia real de um microfone do Ads dentro de `26-11-26_Teste/.pm/validacoes`, incluindo ffprobe, aplicar e desfazer com conteúdo idêntico. Tela do projeto aberta. A comparação humana de takes de várias câmeras e qualidade da correlação ainda não foi validada; o app não trata horários como prova de sincronismo.
+
+## Fase 4 — transcrição
+Fila de transcrição bloqueada antes da renomeação; seleção de microfone por take, WAV 16 kHz, Whisper CUDA, diarização CUDA, comparação com perfis pelo `quem_fala.py` existente e leitura na tela. Desconhecidos aparecem como Fellipe/Outro. Saídas em execuções separadas de `CorteAuto/transcricao`.
+Validação real: cópia de 60 s do Ads no projeto Teste; Whisper large-v3 gerou 13 segmentos (3 s de inferência); pyannote rodou em CUDA (39 s); reconhecimento retornou Rodrigo/Marcos. A exatidão editorial das identidades não foi auditada por uma pessoa. 34 testes passaram. Em outro PC execute `instalar-midia.bat`; requer NVIDIA/CUDA e acesso aos modelos Hugging Face. Referência de instalação CUDA: https://pytorch.org/get-started/previous-versions/ .

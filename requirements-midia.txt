@@ -1,0 +1,6 @@
+# Instalar torch CUDA depois deste arquivo; veja instalar-midia.bat.
+faster-whisper==1.2.1
+pyannote.audio==4.1.1
+sherpa-onnx==2.0.3
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.28.1.4

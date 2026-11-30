@@ -601,3 +601,6 @@ Exportadores lidos e chamados sem alteração dos scripts. Adaptador só configu
 
 ### Anotações da Fase 3
 Implementada tela de inventário/renomeação e prévia obrigatória; destinos duplicados e arquivos alterados são recusados. Journal é escrito antes de renomear. Preferências de foco por dispositivo são sugestões. 31 testes passaram. Uma cópia real de áudio do Ads foi inventariada, renomeada e desfeita com comparação de bytes. Validação de múltiplas câmeras e comparação editorial de takes permanecem pendentes; sincronismo está integrado, mas não foi aprovado em material multicâmera nesta rodada. Para duplicatas longas, mantém-se o nome do projeto anterior e sugere-se o próximo VideoN livre (não se move produção).
+
+### Anotações da Fase 4
+Implementados gate de renomeação, seleção de melhor áudio, fila/SSE, transcrição e diarização CUDA, reconhecimento pelos perfis existentes e tela de leitura. Validação real em cópia de 60 s: Whisper large-v3 na GPU, 13 segmentos; diarização CUDA em 39 s; perfis retornaram Rodrigo/Marcos. Desconhecidos usam Fellipe/Outro. O reconhecimento do script é probabilístico e sua precisão em vozes de bastidor permanece para revisão humana. 34 testes passaram. Dependências de mídia em instalador separado; torch/torchaudio 2.11.0+cu128 confirmado com CUDA disponível. Nenhum perfil ou token foi editado.

@@ -19,6 +19,7 @@
  <button class="button primary" data-sound="open" @click="prever()" :disabled="ocupado || !valido()">Revisar renomeação</button>
  <button class="button danger" @click="desfazer()" x-show="plano.status==='feito' || plano.status==='erro_parcial'">Desfazer última renomeação</button>
  <dialog x-ref="confirmacao"><h2>Confirmar os nomes</h2><p>Os arquivos abaixo serão renomeados. Um registro permitirá desfazer.</p><p x-show="plano.premiere">Os links do Premiere precisarão ser atualizados.</p><template x-for="m in plano.movimentos"><p><code x-text="m.antes"></code> → <code x-text="m.depois"></code></p></template><button class="button" @click="$refs.confirmacao.close()">Voltar</button><button class="button primary" @click="aplicar()" :disabled="ocupado">Aplicar nomes</button></dialog>
+ <section class="panel" x-data="{transcricao:{takes:[]}}"><h2>Transcrição e falantes</h2><button class="button" @click="acao(async()=>{await api(base+'/transcrever',{method:'POST'});location.href='/jobs'})">Transcrever na GPU</button><button class="button" @click="acao(async()=>{transcricao=await api(base+'/transcricao')})">Carregar transcrição</button><template x-for="take in transcricao.takes"><div><h3 x-text="take.audio"></h3><template x-for="s in take.segmentos"><p><strong x-text="s.falante"></strong> <span x-text="s.inicio.toFixed(1)+'s · '+s.texto"></span></p></template></div></template></section>
  <div id="pipeline-projeto">{% block pipeline %}{% endblock %}</div>
 </section>
 {% endblock %}
