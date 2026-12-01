@@ -121,3 +121,4 @@ button:not(:disabled):active,a.button:active,.nav-link:active{transform:scale(.9
 .publication-panel textarea{display:block;margin:12px 0}
 .publication-panel input[type=file]{max-width:100%;width:320px}
 .job-copy small{display:block;white-space:normal}.status-aguardando_resposta{color:var(--amber)}.session-answer{white-space:pre-wrap;max-height:240px;overflow:auto}.job-row{min-height:110px}
+.execution-summary{padding:20px 24px;border-bottom:1px solid var(--line)}.execution-summary h3{margin:0 0 10px;color:var(--mint)}.execution-summary pre{font:inherit;white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--muted);user-select:text}.result-notes{white-space:pre-wrap;line-height:1.6}.status-aguardando_confirmacao{color:var(--amber)}

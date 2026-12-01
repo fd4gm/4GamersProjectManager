@@ -35,7 +35,7 @@ async def executar(projeto,cfg,log,thumb_handler,um_passo=False,executores=None)
     for etapa in rules['etapas']:
         status=midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).get(etapa,{}).get('status')
         if status in ('aguardando_confirmacao','aguardando_resposta'):
-            log('Aguardando confirmação: '+etapa);return
+            log({'evento':'aguardando_confirmacao','mensagem':'Aguardando confirmação/resposta: '+etapa});return
         if completo(projeto,etapa,status):continue
         if etapa=='transcrever' and 'cortes' in rules['etapas'] and midias.ler(projeto/'.pm/formato.json',{}).get('confirmado'):
             log('Formato confirmado: a transcrição será reutilizada ou feita dentro de Cortes, em CorteAuto.')
@@ -61,7 +61,10 @@ async def executar(projeto,cfg,log,thumb_handler,um_passo=False,executores=None)
         except BaseException as exc:
             midias.estado(projeto,etapa,getattr(exc,'status','erro'),erro=str(exc) or 'Cancelado');raise
         after=midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).get(etapa,{}).get('status')
-        if after=='aguardando_confirmacao' or um_passo:return
+        if after=='aguardando_confirmacao':
+            log({'evento':'aguardando_confirmacao','mensagem':'Confirme a etapa '+etapa+' na tela do projeto para continuar.'});return
+        log({'evento':'etapa','status':'concluída','mensagem':projeto.name+' · '+etapa})
+        if um_passo:return
 
 def invalidar(projeto):
     """Mídia nova exige nova revisão; resultados existentes são preservados no disco."""

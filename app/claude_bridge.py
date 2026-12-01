@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query, HookMatcher
 from app.permissoes_claude import criar_hook
+from app.orientacoes import execucao_atual
 
 
 @dataclass
@@ -45,6 +46,11 @@ async def rodar_job_claude(
     def _stderr(linha: str) -> None:
         stderr_linhas.append(linha.rstrip()[:500])
         del stderr_linhas[:-40]
+    contexto=execucao_atual.get() if local else None
+    receber=(lambda: contexto[0].receber_orientacoes(contexto[1])) if contexto else None
+    async def depois(entrada,tool_use_id,context):
+        texto=receber() if receber else ''
+        return {'hookSpecificOutput':{'hookEventName':'PostToolUse','additionalContext':texto}} if texto else {}
     options = ClaudeAgentOptions(
         cwd=projeto, cli_path=cli, setting_sources=["user", "project"],
         # web=True: pesquisa na internet pelo próprio Claude (WebSearch/WebFetch), sem navegador.
@@ -52,7 +58,8 @@ async def rodar_job_claude(
         permission_mode="dontAsk", allowed_tools=ferramentas,
         disallowed_tools=["Agent", "WebFetch", "WebSearch"] if local else ["Bash", "Write", "Edit", "Agent"],
         strict_mcp_config=local,
-        hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto)], on_failure='block')]} if local else None,
+        hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto,receber)], on_failure='block')],
+               'PostToolUse':[HookMatcher(hooks=[depois],on_failure='block')]} if local else None,
         extra_args={"chrome": None} if chrome else {},
         resume=retomar, max_turns=80 if web else 50 if local or chrome else 8,
         max_buffer_size=32*1024*1024,
@@ -61,6 +68,7 @@ async def rodar_job_claude(
     )
     with log.open("x", encoding="utf-8") as stream:
         try:
+            if contexto:contexto[0].sessoes.add(contexto[1])
             async with asyncio.timeout(timeout):
                 async for message in query(prompt=prompt, options=options):
                     payload = asdict(message) if is_dataclass(message) else str(message)
@@ -88,5 +96,7 @@ async def rodar_job_claude(
             if stderr_linhas:
                 resultado.resposta += " | stderr do Claude Code (últimas linhas): " + " / ".join(stderr_linhas[-15:])
             stream.write(json.dumps({"tipo": "erro", "mensagem": resultado.resposta}, ensure_ascii=False) + "\n")
+        finally:
+            if contexto:contexto[0].encerrar_orientacoes(contexto[1])
     return resultado
 

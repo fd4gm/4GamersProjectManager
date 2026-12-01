@@ -34,6 +34,7 @@ def registrar(app, config, jobs, templates, contexto):
         etapa = payload['etapa']
         if etapa == 'formato':
             await identificar(path, config.ler(), log, payload.get('extra'))
+            log({'evento':'aguardando_confirmacao','mensagem':'Confirme o formato na tela do projeto.'})
         elif etapa == 'render':
             from app.render import renderizar
             await renderizar(path, log)

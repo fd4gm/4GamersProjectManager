@@ -267,6 +267,15 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def get_jobs():
         return jobs.listar()
 
+    @app.get('/api/notificacoes')
+    def notificacoes(desde:int|None=None):
+        return jobs.notificacoes(desde)
+
+    @app.post('/api/jobs/{job_id}/orientacao')
+    def orientar_job(job_id:str,value:dict):
+        jobs.orientar(job_id,value.get('texto'))
+        return jobs.obter(job_id)
+
     @app.post("/api/jobs/teste", status_code=201)
     def new_job():
         return jobs.criar()
@@ -305,7 +314,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
                     yield f"id: {cursor}\nevent: log\ndata: {json.dumps(line, ensure_ascii=False)}\n\n"
                 current = jobs.obter(job_id)
                 yield f"event: status\ndata: {json.dumps(current, ensure_ascii=False)}\n\n"
-                if current["status"] in ("feito", "erro", "cancelado", "aguardando_resposta"):
+                if current["status"] in ("feito", "erro", "cancelado", "aguardando_resposta", "aguardando_confirmacao"):
                     yield "event: fim\ndata: {}\n\n"
                     break
                 await asyncio.sleep(0.4)

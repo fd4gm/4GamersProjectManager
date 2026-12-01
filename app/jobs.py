@@ -19,6 +19,7 @@ class Jobs:
         self.worker: asyncio.Task | None = None
         self.handlers = {}
         self.active = {}
+        self.sessoes = set()
         self.loop = None
 
     def db(self):
@@ -40,6 +41,8 @@ class Jobs:
                     hora TEXT NOT NULL, mensagem TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS logs_job ON logs(job_id, id);
+                CREATE TABLE IF NOT EXISTS orientacoes(id INTEGER PRIMARY KEY AUTOINCREMENT,job_id TEXT NOT NULL,texto TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pendente');
+                CREATE TABLE IF NOT EXISTS notificacoes(id INTEGER PRIMARY KEY AUTOINCREMENT,job_id TEXT NOT NULL,titulo TEXT NOT NULL,texto TEXT NOT NULL);
             """)
             columns = {r[1] for r in conn.execute('PRAGMA table_info(jobs)')}
             for name, default in [('tipo', 'teste'), ('payload', '{}'), ('iniciado',''), ('finalizado','')]:
@@ -49,6 +52,7 @@ class Jobs:
                 conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)",
                              (row["id"], agora(), "Execução interrompida pelo encerramento do aplicativo. Reenvie para tentar novamente."))
             conn.execute("UPDATE jobs SET status='erro',erro='Aplicativo encerrado durante a execução.' WHERE status='rodando'")
+            conn.execute("UPDATE orientacoes SET status='nao_entregue' WHERE status='pendente'")
 
     def listar(self):
         with closing(self.db()) as conn:
@@ -73,7 +77,38 @@ class Jobs:
                     if restante>0:job['restante_segundos']=restante
         row=conn.execute('SELECT hora FROM logs WHERE job_id=? ORDER BY id DESC LIMIT 1',(job['id'],)).fetchone()
         job['ultima_atividade']=row['hora'] if row else job['criado']
+        job['aceita_orientacao']=job['id'] in self.sessoes and job['status']=='rodando'
+        job['orientacoes']=[dict(r) for r in conn.execute('SELECT id,texto,status FROM orientacoes WHERE job_id=? ORDER BY id',(job['id'],))]
         return job
+
+    def orientar(self,job_id,texto):
+        if not isinstance(texto,str) or not texto.strip() or len(texto)>6000:raise ValueError('Escreva uma orientação de até 6.000 caracteres.')
+        with closing(self.db()) as conn,conn:
+            conn.execute('BEGIN IMMEDIATE')
+            row=conn.execute('SELECT status FROM jobs WHERE id=?',(job_id,)).fetchone()
+            if not row or row['status']!='rodando' or job_id not in self.sessoes:raise ValueError('Não há sessão Claude ativa neste job. Use Responder quando ela terminar.')
+            conn.execute('INSERT INTO orientacoes(job_id,texto) VALUES(?,?)',(job_id,texto.strip()))
+            conn.execute('INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)',(job_id,agora(),'Orientação pendente: '+texto.strip()))
+
+    def receber_orientacoes(self,job_id):
+        with closing(self.db()) as conn,conn:
+            conn.execute('BEGIN IMMEDIATE')
+            rows=conn.execute("SELECT id,texto FROM orientacoes WHERE job_id=? AND status='pendente' ORDER BY id",(job_id,)).fetchall()
+            if not rows:return ''
+            conn.execute("UPDATE orientacoes SET status='entregue' WHERE job_id=? AND status='pendente'",(job_id,))
+            conn.execute('INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)',(job_id,agora(),'Orientação entregue ao contexto da sessão (não confirma que já foi aplicada).'))
+        return 'Orientações novas do usuário para a tarefa atual; incorpore sem reiniciar nem criar outra tarefa:\n'+'\n'.join(r['texto'] for r in rows)
+
+    def encerrar_orientacoes(self,job_id):
+        self.sessoes.discard(job_id)
+        with closing(self.db()) as conn,conn:
+            conn.execute("UPDATE orientacoes SET status='nao_entregue' WHERE job_id=? AND status='pendente'",(job_id,))
+
+    def notificacoes(self,desde=None):
+        with closing(self.db()) as conn:
+            cursor=conn.execute('SELECT COALESCE(MAX(id),0) FROM notificacoes').fetchone()[0]
+            itens=[] if desde is None else [dict(r) for r in conn.execute('SELECT * FROM notificacoes WHERE id>? ORDER BY id LIMIT 100',(desde,))]
+            return {'cursor':itens[-1]['id'] if itens else cursor,'itens':itens}
 
     def obter(self, job_id):
         with closing(self.db()) as conn:
@@ -92,6 +127,12 @@ class Jobs:
             return [dict(row) for row in conn.execute("SELECT * FROM logs WHERE job_id=? AND id>? ORDER BY id", (job_id, desde))]
 
     def registrar_log(self, job_id, mensagem):
+        if isinstance(mensagem,dict) and mensagem.get('evento')=='aguardando_confirmacao':
+            return self.atualizar(job_id,'aguardando_confirmacao',self.obter(job_id)['progresso'],mensagem['mensagem'])
+        if isinstance(mensagem,dict) and mensagem.get('evento')=='etapa':
+            with closing(self.db()) as conn,conn:
+                conn.execute('INSERT INTO notificacoes(job_id,titulo,texto) VALUES(?,?,?)',(job_id,'Etapa '+mensagem['status'],mensagem['mensagem']))
+            mensagem=mensagem['mensagem']
         atual=self.obter(job_id)['progresso']
         progresso=atual
         if isinstance(mensagem,dict) and mensagem.get('evento')=='progresso':
@@ -130,8 +171,12 @@ class Jobs:
                                    (status, progresso, job_id)).rowcount
             if changed:
                 if status=='rodando':conn.execute("UPDATE jobs SET iniciado=? WHERE id=? AND iniciado=''",(agora(),job_id))
-                elif status in ('feito','erro','aguardando_resposta','cancelado'):conn.execute('UPDATE jobs SET finalizado=? WHERE id=?',(agora(),job_id))
+                elif status in ('feito','erro','aguardando_resposta','aguardando_confirmacao','cancelado'):conn.execute('UPDATE jobs SET finalizado=? WHERE id=?',(agora(),job_id))
                 conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), mensagem))
+                if status in ('feito','erro','aguardando_resposta','aguardando_confirmacao'):
+                    nome=conn.execute('SELECT nome FROM jobs WHERE id=?',(job_id,)).fetchone()[0]
+                    titulo={'feito':'Tarefa concluída','erro':'Tarefa falhou','aguardando_resposta':'Claude precisa de resposta','aguardando_confirmacao':'Confirmação necessária'}[status]
+                    conn.execute('INSERT INTO notificacoes(job_id,titulo,texto) VALUES(?,?,?)',(job_id,titulo,nome))
         return bool(changed)
 
     async def executar(self):
@@ -150,7 +195,10 @@ class Jobs:
                     handler = self.handlers.get(job['tipo'])
                     if handler is None:
                         raise ValueError('Executor indisponível: ' + job['tipo'])
-                    await handler(json.loads(job['payload']), lambda msg: self.registrar_log(job_id, msg))
+                    from app.orientacoes import execucao_atual
+                    token=execucao_atual.set((self,job_id))
+                    try:await handler(json.loads(job['payload']), lambda msg: self.registrar_log(job_id, msg))
+                    finally:execucao_atual.reset(token)
                 task = asyncio.create_task(run_handler())
                 self.active[job_id] = task
                 try:

@@ -48,10 +48,11 @@ def restricao(projeto, ferramenta, entrada):
     return ''
 
 
-def criar_hook(projeto):
+def criar_hook(projeto, receber=None):
     async def validar(entrada, tool_use_id, context):
         erro = restricao(projeto, entrada.get('tool_name',''), entrada.get('tool_input',{}))
         if erro:
             return {'hookSpecificOutput': {'hookEventName':'PreToolUse','permissionDecision':'deny','permissionDecisionReason':erro}}
-        return {}
+        texto=receber() if receber else ''
+        return {'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':texto}} if texto else {}
     return validar

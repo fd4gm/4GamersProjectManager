@@ -1,4 +1,4 @@
-const statusLabel = s => ({pendente:'Na fila',rodando:'Em andamento',feito:'Concluído',erro:'Erro',cancelado:'Cancelado',aguardando_resposta:'Aguardando resposta'}[s] || s);
+const statusLabel = s => ({pendente:'Na fila',rodando:'Em andamento',feito:'Concluído',erro:'Erro',cancelado:'Cancelado',aguardando_resposta:'Aguardando resposta',aguardando_confirmacao:'Aguardando confirmação'}[s] || s);
 const formatDate = s => new Date(s).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function api(url, options={}) {
   const response = await fetch(url, {...options, headers:{'Content-Type':'application/json','X-PM-Request':'1',...options.headers}});
@@ -92,9 +92,13 @@ document.addEventListener('htmx:responseError', ()=>window.dispatchEvent(new Cus
 document.addEventListener('htmx:sendError', ()=>window.dispatchEvent(new CustomEvent('pm-notify',{detail:{text:'Sem conexão com o aplicativo. Abra novamente pelo Iniciar.bat.',type:'error'}})));
 document.addEventListener('alpine:init', ()=>{
   Alpine.data('shell', ()=>({
+    avisos:true,avisoTimer:null,avisoCursor:null,consultandoAvisos:false,
+    async alternarAvisos(){if(window.pywebview?.api){this.avisos=!this.avisos}else if('Notification' in window&&Notification.permission!=='granted'){this.avisos=(await Notification.requestPermission())==='granted'}else{this.avisos=!this.avisos}localStorage.setItem('pm-avisos',String(this.avisos));this.notify(this.avisos?'Notificações ativadas.':'Notificações desativadas.')},
+    async buscarAvisos(){if(this.consultandoAvisos)return;this.consultandoAvisos=true;try{const r=await api('/api/notificacoes'+(this.avisoCursor===null?'':'?desde='+this.avisoCursor));this.avisoCursor=r.cursor;localStorage.setItem('pm-avisos-cursor',String(r.cursor));if(this.avisos)for(const n of r.itens){this.notify(n.titulo+' · '+n.texto,n.titulo.includes('falhou')?'error':'success');if(window.pywebview?.api)await window.pywebview.api.notificar(n.titulo,n.texto);else if('Notification' in window&&Notification.permission==='granted'){const notice=new Notification(n.titulo,{body:n.texto,icon:'/assets/logo-4gamers.png',tag:'pm-'+n.id});notice.onclick=()=>{window.focus();location.href='/jobs'}}}}catch{}finally{this.consultandoAvisos=false}},
+    destroy(){clearInterval(this.avisoTimer);clearTimeout(this.toastTimer)},
     muted:false, toast:{text:'',type:''}, toastTimer:null,
     init(){try{this.muted=localStorage.getItem('pm-muted')==='true';}catch{} sfx.enabled=!this.muted;
-      window.addEventListener('pm-notify', e=>this.notify(e.detail.text,e.detail.type));},
+      window.addEventListener('pm-notify', e=>this.notify(e.detail.text,e.detail.type));try{this.avisos=localStorage.getItem('pm-avisos')!=='false';const c=localStorage.getItem('pm-avisos-cursor');if(c!==null)this.avisoCursor=Number(c)}catch{}this.buscarAvisos();this.avisoTimer=setInterval(()=>this.buscarAvisos(),5000);},
     toggleSound(){this.muted=!this.muted;if(this.muted)sfx.parar();sfx.enabled=!this.muted;try{localStorage.setItem('pm-muted',String(this.muted));}catch{} if(!this.muted)sound('click');},
     notify(text,type='success'){this.toast={text,type};sound(type==='error'?'error':'success');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>this.toast.text='',6500);}
   }));
@@ -131,6 +135,10 @@ document.addEventListener('alpine:init', ()=>{
     async verificar(){this.checando=true;const snapshot=JSON.stringify(this.config);try{const result=await api('/api/sistema',{method:'POST',body:snapshot});if(snapshot===JSON.stringify(this.config))this.checks=result;}catch(e){this.notify(e.message,'error');}finally{this.checando=false;}}
   }));
   Alpine.data('jobsPanel', ()=>({
+    orientacaoTexto:'',orientando:false,
+    get resumoExecucao(){for(const line of [...this.logs].reverse()){try{const m=JSON.parse(line.mensagem);if(m.tipo==='ResultMessage'&&m.conteudo){try{const r=JSON.parse(m.conteudo);return r.observacoes||r.pergunta||m.conteudo}catch{return m.conteudo}}if(m.tipo==='AssistantMessage'&&Array.isArray(m.conteudo)){const t=m.conteudo.filter(b=>b.text).map(b=>b.text).join('\n');if(t)return t}}catch{}}return this.selecionado?.status==='rodando'?'A execução continua ativa. A porcentagem avança por etapas; aguarde o resultado validado.':''},
+    get projetoSelecionado(){try{return JSON.parse(this.selecionado?.payload||'{}').nome||''}catch{return ''}},
+    async enviarOrientacao(){this.orientando=true;try{this.selecionado=await api('/api/jobs/'+this.selecionado.id+'/orientacao',{method:'POST',body:JSON.stringify({texto:this.orientacaoTexto})});this.$refs.orientacao.close();this.orientacaoTexto='';this.notify('Orientação pendente para a próxima interação de ferramenta.')}catch(e){this.notify(e.message,'error')}finally{this.orientando=false}},
     respostaTexto:'',respostaAnterior:'',respondendo:false,respostaJob:'',
     duracao(s){return Math.floor(s/60)+' min'},
     estimativa(job){if(job.status!=='rodando')return '';return job.restante_segundos===null?'Estimativa: sem histórico suficiente ou prazo excedido':'Restante ≈ '+Math.max(1,Math.ceil(job.restante_segundos/60))+' min (histórico)'},
@@ -141,7 +149,7 @@ document.addEventListener('alpine:init', ()=>{
     async init(){await this.carregar();this.timer=setInterval(()=>this.carregar(),2500);},
     destroy(){clearInterval(this.timer);this.es?.close();},
     ativo(){return this.selecionado && ['pendente','rodando'].includes(this.selecionado.status);},
-    async carregar(){try{this.items=await api('/api/jobs');if(!this.selecionado&&this.items.length)this.selecionar(this.items[0]);}catch(e){this.notify(e.message,'error');}},
+    async carregar(){try{this.items=await api('/api/jobs');if(!this.selecionado&&this.items.length)this.selecionar(this.items[0]);else if(this.selecionado){const atual=this.items.find(j=>j.id===this.selecionado.id);if(atual)this.selecionado=atual}}catch(e){this.notify(e.message,'error');}},
     selecionar(job){this.es?.close();this.logs=[];this.selecionado=job;this.conectado=false;
       const source=new EventSource('/api/jobs/'+job.id+'/eventos');this.es=source;
       source.onopen=()=>this.conectado=true;
