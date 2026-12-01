@@ -194,8 +194,8 @@ document.addEventListener('alpine:init',()=>Alpine.data('agendaPanel',()=>({mes:
 })));
 
 document.addEventListener('alpine:init',()=>Alpine.data('bibliotecaPanel',()=>({
- tamanho:'m',modo:'grade',itens:[],busca:'',tipo:'',pasta:'',genero:[],vibe:[],licenca:[],pagina:1,erro:'',situacao:'',ocupado:false,
- tipos:{'':'Tudo',musica:'Músicas',sfx:'Efeitos sonoros',imagem:'Imagens',video:'Vídeos',personagem:'Personagens','3d':'Modelos 3D'},licencas:{livre:'Uso permitido · ver condições',protegido:'Protegida',desconhecido:'Licença não identificada'},
+ tamanho:'m',modo:'grade',itens:[],busca:'',tipo:'musica',pasta:'',genero:[],vibe:[],licenca:[],pagina:1,erro:'',situacao:'',ocupado:false,
+ tipos:{musica:'Músicas',sfx:'Efeitos sonoros',imagem:'Imagens',video:'Vídeos',personagem:'Personagens','3d':'Modelos 3D'},licencas:{livre:'Uso permitido · ver condições',protegido:'Protegida',desconhecido:'Licença não identificada'},
  init(){try{const v=JSON.parse(localStorage.getItem('pm-biblioteca-visao')||'{}');if(['p','m','g'].includes(v.tamanho))this.tamanho=v.tamanho;if(['grade','lista'].includes(v.modo))this.modo=v.modo}catch{}},
  visao(tamanho,modo='grade'){this.tamanho=tamanho;this.modo=modo;try{localStorage.setItem('pm-biblioteca-visao',JSON.stringify({tamanho,modo}))}catch{}},
  get visual(){return ['imagem','video','personagem','3d'].includes(this.tipo)},
@@ -208,7 +208,7 @@ document.addEventListener('alpine:init',()=>Alpine.data('bibliotecaPanel',()=>({
  get generos(){return [...new Set(this.categoria.flatMap(i=>this.primeiro(i)))].sort()},get vibes(){return [...new Set(this.categoria.flatMap(i=>this.segundo(i)))].sort()},
  get filtrados(){const termos=this.normal(this.busca).split(/\s+/).filter(Boolean);return this.categoria.filter(i=>(!this.pasta||(i.pasta||i.arquivo.split('/').slice(0,-1).join('/'))===this.pasta)&&(!this.genero.length||this.genero.some(g=>this.primeiro(i).includes(g)))&&(!this.vibe.length||this.vibe.some(v=>this.segundo(i).includes(v)))&&(!this.licenca.length||this.licenca.includes(i.copyright))&&termos.every(t=>this.normal([i.arquivo,...(i.tags||[]),...(i.generos||[]),...(i.vibes||[]),...(i.temas||[]),...(i.usos||[])].join(' ')).includes(t)))},
  get paginas(){return Math.max(1,Math.ceil(this.filtrados.length/24))},get paginaAtual(){return Math.min(this.pagina,this.paginas)},get visiveis(){return this.filtrados.slice((this.paginaAtual-1)*24,this.paginaAtual*24)},
- limpar(){this.busca=this.tipo=this.pasta='';this.genero=[];this.vibe=[];this.licenca=[];this.pagina=1},
+ limpar(){this.busca=this.pasta='';this.genero=[];this.vibe=[];this.licenca=[];this.pagina=1},
  midia(i){return '/api/biblioteca/midia?arquivo='+encodeURIComponent(i.arquivo)},
  pararOutros(e){sfx.parar();this.$root.querySelectorAll('audio,video').forEach(m=>{if(m!==e.target)m.pause()})},
  async carregar(){try{const d=await api('/api/biblioteca');this.itens=d.itens;this.situacao=d.pesquisa?.mensagem||'Atualize o índice para catalogar a organização atual das pastas.'}catch(e){this.erro=e.message}},

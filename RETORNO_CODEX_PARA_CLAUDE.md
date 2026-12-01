@@ -83,3 +83,6 @@ O lote 14 terminou com sucesso no JSONL `bd7f8593ec9a44d5b3ac9a82361e57ef.jsonl`
 - Checkboxes: duas seleções simultâneas em cada um dos três grupos; limpar filtros zerou todas.
 - Teste controlado no estado temporário da página: rock OU jazz + briga OU calmo + livre OU protegido encontrou os dois itens esperados; restringir licença a livre manteve só um. Estado restaurado depois; nenhum catálogo foi gravado nesse teste.
 - Nenhuma nova pesquisa paga, edição de mídia ou alteração de credenciais foi executada nesta rodada.
+
+### Ajuste adicional — aba Tudo removida
+A Biblioteca abre em Músicas e mostra apenas categorias específicas. Limpar filtros preserva a categoria selecionada. A atualização do índice continua incremental para ffprobe/pesquisa: enumera toda a árvore e compara tamanho + mtime_ns; só mídia nova/alterada passa por ffprobe e só música/SFX sem pesquisa válida vão ao Claude. O JSON completo é regravado com os resultados reaproveitados; arquivos removidos saem do índice.
