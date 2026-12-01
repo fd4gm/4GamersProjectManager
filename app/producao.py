@@ -54,13 +54,14 @@ async def chamar(projeto, etapa, dados, modelo, log, local=False):
         raise ValueError(f'Resposta inválida: {result.resposta}\n{exc}') from exc
 
 
-async def identificar(projeto, cfg, log):
+async def identificar(projeto, cfg, log, extra=None):
     exigir_renomeado(projeto)
     takes = midias.ler(projeto / '.pm/transcricao.json', {}).get('takes', [])
     if not takes:
         raise ValueError('Transcrição ainda não disponível.')
     dados = {'pasta': projeto.name, 'formatos': formatos.ler(cfg.projetos),
              'takes': [[s for s in t['segmentos'] if s['inicio'] < 180] for t in takes]}
+    dados.update(extra or {})
     value = await chamar(projeto, 'formato', dados, Identificacao, log)
     if value.formato not in formatos.mapa(cfg.projetos):
         raise ValueError('Claude sugeriu um formato fora da lista configurada.')
@@ -88,7 +89,8 @@ def contexto_producao(projeto, cfg):
     if not regra or not regra['etapas']:
         raise ValueError('Este formato apenas organiza mídias.')
     return {'projeto': str(projeto), 'ferramentas': cfg.ferramentas, 'biblioteca': cfg.biblioteca,
-            'python': __import__('sys').executable, 'regra': regra}
+            'python': __import__('sys').executable, 'regra': regra,
+            'etapas_concluidas_manualmente': [e for e,v in midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).items() if v.get('manual') and v.get('status')=='feito']}
 
 
 async def editar(projeto, cfg, etapa, log, extra=None):
@@ -102,6 +104,7 @@ async def editar(projeto, cfg, etapa, log, extra=None):
         dados['referencia']=referencia(projeto,cfg,dados['regra']['chave'])
         dados['biblioteca']=permitidos(cfg.biblioteca,dados['regra'])
         gravar_json(projeto/'.pm/biblioteca.json',{'itens':dados['biblioteca']})
+        dados['biblioteca'] = str(projeto/'.pm/biblioteca.json')
         if etapa=='melhores_cortes' and not dados['regra']['longo']:
             raise ValueError('Melhores cortes exige um formato longo.')
     midias.estado(projeto, etapa, 'rodando')

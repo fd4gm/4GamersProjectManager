@@ -158,7 +158,13 @@ document.addEventListener('alpine:init',()=>{
  }));
 });
 document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({aba:'midias',base:'',dados:{itens:[]},plano:{},erro:'',ocupado:false,pessoas:['Rodrigo','Marcos','Fellipe','Geral'],
- async init(){this.base='/api/projeto/'+encodeURIComponent(this.$el.dataset.nome);await this.carregar()},
+ statusProjeto:{},etapaExecucao:'',informacoes:'',etapaManual:'renomear',arquivosManuais:'',feitoManual:false,
+ async init(){this.base='/api/projeto/'+encodeURIComponent(this.$el.dataset.nome);await this.carregar();await this.atualizarEstado()},
+ async atualizarEstado(){await this.acao(async()=>{this.statusProjeto=await api(this.base+'/estado')})},
+ prepararExecucao(etapa){this.etapaExecucao=etapa;this.informacoes='';this.$refs.execucao.showModal()},
+ async executarPrompt(){await this.acao(async()=>{await api(this.base+'/etapa/'+this.etapaExecucao,{method:'POST',body:JSON.stringify({informacoes_adicionais:this.informacoes})});this.$refs.execucao.close();location.href='/jobs'})},
+ selecionarManual(){const e=this.statusProjeto.estado?.etapas?.[this.etapaManual];this.feitoManual=e?.status==='feito';this.arquivosManuais=(this.statusProjeto.resultados?.[this.etapaManual]?.arquivos||[]).join('\n')},
+ async salvarManual(){await this.acao(async()=>{this.statusProjeto=await api(this.base+'/etapa-manual/'+this.etapaManual,{method:'PUT',body:JSON.stringify({feito:this.feitoManual,arquivos:this.arquivosManuais.split('\n').map(s=>s.trim()).filter(Boolean)})});})},
  async carregar(){try{this.dados=await api(this.base+'/inventario');this.plano=this.dados.plano||{}}catch(e){this.erro=e.message}},
  async acao(fn){this.erro='';this.ocupado=true;try{await fn();sound('success')}catch(e){this.erro=e.message;sound('error')}finally{this.ocupado=false}},
  async inventariar(){await this.acao(async()=>{this.dados=await api(this.base+'/inventario',{method:'POST'})})},

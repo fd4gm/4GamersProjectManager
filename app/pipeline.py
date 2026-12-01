@@ -17,6 +17,8 @@ def regra(projeto,cfg):
 
 def completo(projeto,etapa,status):
     if status!='feito':return False
+    if etapa=='transcrever' and midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).get(etapa,{}).get('manual'):
+        return True
     arquivo={'transcrever':'transcricao','formato':'formato','cortes':'cortes','motion':'motion','render':'render','textos':'textos','thumbs':'thumbs','melhores_cortes':'melhores_cortes'}.get(etapa)
     if not arquivo:return True
     data=midias.ler(projeto/f'.pm/{arquivo}.json',{})
@@ -35,6 +37,9 @@ async def executar(projeto,cfg,log,thumb_handler,um_passo=False,executores=None)
         if status=='aguardando_confirmacao':
             log('Aguardando confirmação: '+etapa);return
         if completo(projeto,etapa,status):continue
+        if etapa=='transcrever' and 'cortes' in rules['etapas'] and midias.ler(projeto/'.pm/formato.json',{}).get('confirmado'):
+            log('Formato confirmado: a transcrição será reutilizada ou feita dentro de Cortes, em CorteAuto.')
+            continue
         if etapa not in ('transcrever','formato','biblioteca') and not midias.ler(projeto/'.pm/formato.json',{}).get('confirmado'):
             raise ValueError('Confirme o formato antes de continuar.')
         log('Executando etapa: '+etapa)

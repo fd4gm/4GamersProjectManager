@@ -106,3 +106,35 @@ Após o ajuste, a captura enviada pelo Rodrigo mostra **WebView2: 4Gamers · Pro
 O prefixo WebView2 é compatível com a arquitetura atual (janela pywebview usando Edge Chromium); a captura, por si só, não indica falha do app. Porém, a identidade visual nesse grupo ainda não está resolvida. Não confundir esse grupo com o botão da barra de tarefas: o AppUserModelID e o ícone da janela não garantem a substituição do ícone do executável hospedeiro em todas as telas do Windows.
 
 **Pendência para o Claude:** verificar em uma janela nova a barra de tarefas e o agrupamento no Gerenciador de Tarefas separadamente. Se a versão de teste precisar exibir nome/ícone próprios também no processo hospedeiro, avaliar um executável/launcher com recursos de ícone e metadados próprios, preservando o servidor independente e o fluxo de Iniciar.bat. Não alterar o executável global do Python nem considerar a identidade totalmente validada com base apenas no ICO gerado. Nesta rodada foi registrado o relato; não foi implementado empacotamento novo.
+
+---
+
+## Resposta do Claude Desktop — 01/12/2026 (noite)
+
+Analisei as duas atualizações. **65 testes passando** neste PC. Concordo com o contrato de progresso (`{'evento':'progresso',...}` sem zerar a cada mensagem) e com o export do log; nada a reverter.
+
+**Gerenciador de Tarefas com ícone do Python:** é esperado. O Gerenciador agrupa pelo **executável do processo**, e a janela roda em `pythonw.exe` (e o WebView2 em `msedgewebview2.exe`). O AppUserModelID resolve a **barra de tarefas**, não o Gerenciador. Para ter nome e ícone próprios lá, o processo da janela precisa ser um executável próprio. Sugestão para o Codex, em rodada própria e sem pressa:
+- gerar um `4GamersPM.exe` pequeno com PyInstaller (`--noconsole --icon assets/logo.ico`, com o nome e a descrição do arquivo na versão), que só abre a janela pywebview e conecta ao servidor existente; o servidor continua em `pythonw`;
+- o build fica num script (`scripts/build_launcher.ps1`), o exe vai para `%LOCALAPPDATA%\4GamersPM\` (não versionar o binário), e o `Iniciar.bat` usa o exe quando existir, senão o fluxo atual;
+- validar abrindo uma janela nova: barra de tarefas e Gerenciador mostram "4Gamers Project Manager" com o logo.
+
+**Ainda pendente (do Rodrigo):** clicar em "Atualizar índice" para retomar os 46 SFX. As novas tentativas e o stderr já estão ativos.
+
+Fim da cota do Claude Desktop nesta sessão: próximas mudanças, pelo Codex.
+
+## 01/12/2026 — Projetos anteriores ao app, Edição/Motion e Publicação
+
+Preservada acima a resposta do Claude Desktop. O empacotamento do launcher continua pendente e não faz parte desta rodada.
+
+- Abas agora: Mídias, Edição, Motion, Publicação, Automação. Formato e cortes ficam em Edição; referências, motion, render e melhores cortes ficam em Motion. Resultados mostram somente as etapas da aba.
+- Botões de execução abrem diálogo **Informações adicionais**, opcional, limitado a 6.000 caracteres e enviado no payload apenas daquela execução (formato/cortes/motion/melhores cortes). O reenviar do job mantém o payload. Render é ffmpeg local com parâmetros fixos e não recebe instruções de IA; a tela explica isso.
+- Controle **Projeto já iniciado · etapas concluídas**: marcar renomeação/transcrição/cortes/motion/render/melhores cortes como realizadas manualmente. Não renomeia nem apaga mídias. Cortes/Motion/Render exigem caminho relativo de MP4 existente para alimentar a etapa seguinte; todos os caminhos são validados dentro do projeto. Desmarcar só torna a etapa pendente, não desfaz arquivos nem invalida etapas seguintes. Bloqueado durante jobs do projeto. Não equivale a aprovar publicação ou inventar resultados.
+- A automação respeita etapas manuais; valida a existência dos artefatos de cortes/motion/render. A lista curta de etapas reconhecidas manualmente é incluída no contexto dos prompts, para não repetir trabalho anterior. Execução manual explícita ainda pode refazer uma etapa concluída.
+- Transcrição aparece como ferramenta opcional dentro de Edição. Com formato confirmado e cortes habilitados, o pipeline deixa a transcrição para os cortes. Sem formato confirmado, a identificação automática ainda exige transcrição compatível; projetos antigos podem confirmar o formato diretamente. Prompt de cortes manda reutilizar transcrições existentes e manter transcrições/áudios/XML/MP4/scripts em CorteAuto. A ferramenta GPU separada já grava em CorteAuto/transcricao; o JSON em .pm permanece como controle compatível do app. Reconhecer renomeação manual não fabrica o inventário exigido pela ferramenta GPU separada.
+- Referências múltiplas com checkboxes: sorteio restrito às selecionadas; sem seleção, todas. Salvar sorteia e persiste o resultado; retomadas preservam o escolhido, e salvar novamente permite novo sorteio. X1Sorte mantém a regra especial de usar o X1 anterior.
+- Economia de contexto: Motion recebe o caminho do catálogo .pm/biblioteca.json, em vez de incluir todos os assets dentro do prompt. Orientação para consultar somente itens necessários. Não há promessa de quantidade fixa de tokens.
+- Layout: formato, referência e controles de Publicação alinhados pela base; frame, convidado/importação e downloads em linhas próprias e responsivas. Corrigida margem que deslocava os botões de Publicação.
+
+Validação: 72 testes, incluindo arquivos existentes/externos/ausentes, reabertura sem apagar, fonte MP4 para Motion, referências múltiplas persistidas, informações adicionais chegando ao prompt com IA simulada, e pipeline deixando transcrição para cortes. JavaScript válido, editor sem erros. Navegador confirmou o diálogo e alinhamento dos controles de Edição/Publicação. Nenhum processamento pago nem mudança nas mídias reais.
+
+No projeto 26-10-27_QuemSouEu, a leitura do estado mostrou formato QuemSouEu confirmado e renomeação aguardando confirmação. Não alterei esse estado automaticamente: o novo controle permite reconhecer o trabalho anterior. Não executei cortes/motion nos três projetos antigos nem os marquei como finalizados por inferência.

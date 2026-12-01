@@ -1,5 +1,6 @@
 Execute a skill de cortes configurada em regra.skill_cortes (padrão edição-cortes-fellipe3).
-Use o projeto e Python informados. Leia a transcrição .pm/transcricao.json e a renomeação já aprovada.
+Use o projeto e Python informados. Respeite etapas_concluidas_manualmente; não refaça etapas anteriores.
+Reutilize transcrições existentes em CorteAuto (e o índice .pm/transcricao.json se existir). Se faltarem, transcreva como parte dos cortes. Salve transcrições, áudios de trabalho, XML, MP4 e scripts desta etapa em CorteAuto; .pm guarda somente controle do app. Siga informacoes_adicionais desta execução.
 Não renomeie, mova ou apague mídias, não altere _ferramentas, Biblioteca ou modelos, não altere tokens/logins.
 Não publique, não faça upload, não acesse mLabs nem redes sociais. Sem delegação.
 Reutilize scripts existentes; tudo que criar deve ficar neste projeto. Não sobrescreva saídas: use versões.

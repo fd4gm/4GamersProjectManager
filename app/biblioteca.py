@@ -137,6 +137,7 @@ def permitidos(root,regra):
             and (i['tipo'] not in ('musica','sfx') or regra['musica']!='sem_copyright' or i['copyright']=='livre')]
 
 def referencia(projeto,cfg,formato,escolha='Aleatoria'):
+    selecionadas=[]
     if formato=='X1Sorte':
         candidatos=sorted(p/'ClaudeMotion' for p in Path(cfg.projetos).glob('*_X1Sorte*') if p!=projeto and (p/'ClaudeMotion').is_dir())
         if not candidatos: raise ValueError('Falta ClaudeMotion de um X1Sorte anterior.')
@@ -145,12 +146,20 @@ def referencia(projeto,cfg,formato,escolha='Aleatoria'):
         root=Path(cfg.biblioteca)/'Videos/Referencias_ClaudeMotion'
         opcoes=sorted(p.name for p in root.glob('Referencia_*') if p.is_dir())
         if not opcoes: raise ValueError('Referências de motion não encontradas na Biblioteca.')
+        salvo=midias.ler(projeto/'.pm/motion_referencia.json',{})
+        if isinstance(escolha,list):
+            if any(not isinstance(n,str) or n not in opcoes for n in escolha): raise ValueError('Referência inválida.')
+            selecionadas=list(dict.fromkeys(escolha))
+            escolha=random.choice(selecionadas or opcoes)
+        elif escolha=='Aleatoria':
+            selecionadas=[n for n in salvo.get('selecionadas',[]) if n in opcoes]
+            opcoes=selecionadas or opcoes
         if escolha=='Aleatoria':
             anterior=midias.ler(projeto/'.pm/motion_referencia.json',{}).get('nome')
             escolha=anterior if anterior in opcoes else random.choice(opcoes)
         if escolha not in opcoes: raise ValueError('Referência inválida.')
         value=str(root/escolha)
-    data={'nome':Path(value).name,'caminho':value}
+    data={'nome':Path(value).name,'caminho':value,'selecionadas':selecionadas}
     gravar_json(projeto/'.pm/motion_referencia.json',data)
     midias.estado(projeto,'referencia_motion','feito',**data)
     return data

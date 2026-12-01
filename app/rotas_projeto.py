@@ -2,6 +2,11 @@ from pathlib import Path
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import FileResponse
 from app import midias, projetos
+from pydantic import BaseModel, Field
+
+
+class Execucao(BaseModel):
+    informacoes_adicionais: str = Field(default='', max_length=6000)
 
 
 def registrar(app, config, jobs, templates, contexto):
@@ -24,12 +29,12 @@ def registrar(app, config, jobs, templates, contexto):
             raise ValueError('A pasta de projetos mudou desde a criação do job.')
         etapa = payload['etapa']
         if etapa == 'formato':
-            await identificar(path, config.ler(), log)
+            await identificar(path, config.ler(), log, payload.get('extra'))
         elif etapa == 'render':
             from app.render import renderizar
             await renderizar(path, log)
         else:
-            await editar(path, config.ler(), etapa, log)
+            await editar(path, config.ler(), etapa, log, payload.get('extra'))
     jobs.handlers['producao'] = produzir_job
 
     @router.get('/api/projeto/{nome}/estado')
@@ -40,16 +45,26 @@ def registrar(app, config, jobs, templates, contexto):
                 'resultados': {etapa: midias.ler(path / f'.pm/{etapa}.json', {}) for etapa in ('cortes','motion','render','melhores_cortes')}}
 
     @router.post('/api/projeto/{nome}/etapa/{etapa}')
-    def executar_etapa(nome: str, etapa: str):
+    def executar_etapa(nome: str, etapa: str, value: Execucao = Execucao()):
         from app.transcricao import exigir_renomeado
         from app.producao import contexto_producao
         path = projeto(nome)
+        exigir_ocioso(nome)
         exigir_renomeado(path)
         if etapa not in ('formato','cortes','motion','render','melhores_cortes'):
             raise ValueError('Etapa indisponível.')
         if etapa != 'formato':
             contexto_producao(path, config.ler())
-        return jobs.criar('producao', {'nome':nome,'caminho':str(path),'etapa':etapa}, etapa + ' · ' + nome)
+        if etapa == 'render' and value.informacoes_adicionais.strip():
+            raise ValueError('Render usa parâmetros fixos; informe orientações na etapa Motion.')
+        return jobs.criar('producao', {'nome':nome,'caminho':str(path),'etapa':etapa,'extra':{'informacoes_adicionais':value.informacoes_adicionais.strip()}}, etapa + ' · ' + nome)
+
+    @router.put('/api/projeto/{nome}/etapa-manual/{etapa}')
+    def etapa_manual(nome: str, etapa: str, value: dict):
+        exigir_ocioso(nome)
+        from app.etapas_manuais import marcar
+        marcar(projeto(nome), etapa, value)
+        return status(nome)
 
     @router.get('/api/projeto/{nome}/referencias')
     def referencias(nome: str):
@@ -59,10 +74,11 @@ def registrar(app, config, jobs, templates, contexto):
 
     @router.post('/api/projeto/{nome}/referencia')
     def referencia(nome: str,value: dict):
+        exigir_ocioso(nome)
         from app.biblioteca import referencia
         formato=midias.ler(projeto(nome)/'.pm/formato.json',{}).get('formato')
         if not formato: raise ValueError('Confirme o formato primeiro.')
-        return referencia(projeto(nome),config.ler(),formato,value.get('nome','Aleatoria'))
+        return referencia(projeto(nome),config.ler(),formato,value.get('nomes',value.get('nome','Aleatoria')))
 
     @router.post('/api/projeto/{nome}/formato/confirmar')
     def confirmar(nome: str, value: dict):
