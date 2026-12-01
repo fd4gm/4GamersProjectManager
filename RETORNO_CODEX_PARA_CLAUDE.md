@@ -98,3 +98,11 @@ Estas mudanças se somam às entradas anteriores, que continuam válidas.
 - Janela Windows: define AppUserModelID próprio antes de criar o WebView, para evitar agrupamento/ícone do pythonw.exe. O ICO da logo já era gerado e passado ao pywebview; isso foi preservado. Vale para janelas novas; eventual atalho antigo fixado pode manter cache próprio. A aparência final na barra do Windows ainda requer observação na janela nova.
 
 Validação: 65 testes passaram, incluindo descoberta/prioridade de thumbnail e recusa de caminho externo; editor sem erros. Navegador confirmou os controles de Relatórios alinhados e as duas imagens 3D carregadas. Servidor reiniciado sem jobs ativos. Nenhuma nova pesquisa, mudança nas mídias ou credenciais.
+
+### Observação do usuário — identidade no Gerenciador de Tarefas
+
+Após o ajuste, a captura enviada pelo Rodrigo mostra **WebView2: 4Gamers · Project Manager**, ainda com o **ícone do Python** no Gerenciador de Tarefas.
+
+O prefixo WebView2 é compatível com a arquitetura atual (janela pywebview usando Edge Chromium); a captura, por si só, não indica falha do app. Porém, a identidade visual nesse grupo ainda não está resolvida. Não confundir esse grupo com o botão da barra de tarefas: o AppUserModelID e o ícone da janela não garantem a substituição do ícone do executável hospedeiro em todas as telas do Windows.
+
+**Pendência para o Claude:** verificar em uma janela nova a barra de tarefas e o agrupamento no Gerenciador de Tarefas separadamente. Se a versão de teste precisar exibir nome/ícone próprios também no processo hospedeiro, avaliar um executável/launcher com recursos de ícone e metadados próprios, preservando o servidor independente e o fluxo de Iniciar.bat. Não alterar o executável global do Python nem considerar a identidade totalmente validada com base apenas no ICO gerado. Nesta rodada foi registrado o relato; não foi implementado empacotamento novo.
