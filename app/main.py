@@ -34,7 +34,10 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     jobs.handlers['resumo'] = relatorios.resumo
     async def indexar_biblioteca(payload,log):
         from app.biblioteca import indexar
-        await indexar(config.ler().biblioteca,log)
+        root=Path(config.ler().biblioteca)
+        await indexar(root,log)
+        from app.catalogo_ia import pesquisar
+        await pesquisar(root,log)
     jobs.handlers['biblioteca']=indexar_biblioteca
     from app.monitor import Monitor
     monitor=Monitor(config,jobs,data_dir or dados_locais())
@@ -114,6 +117,17 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def library():
         from app.biblioteca import ler
         return ler(config.ler().biblioteca)
+
+    @app.get('/api/biblioteca/catalogo')
+    def library_catalog():
+        root=Path(config.ler().biblioteca)
+        if not (root/'_indice.json').is_file(): raise ValueError('Atualize o índice primeiro.')
+        return FileResponse(root/'_indice.json',filename='catalogo-biblioteca.json',media_type='application/json')
+
+    @app.get('/api/biblioteca/midia')
+    def library_media(arquivo: str):
+        from app.biblioteca import arquivo_midia
+        return FileResponse(arquivo_midia(config.ler().biblioteca,arquivo))
 
     @app.get('/api/notificacoes')
     def notificacoes():

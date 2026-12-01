@@ -23,7 +23,7 @@ async def rodar_job_claude(
     projeto: Path, prompt: str, ferramentas: list[str],
     modo: str = "dontAsk", retomar: str | None = None,
     timeout: float = 180,
-    local: bool = False, on_message=None,
+    local: bool = False, on_message=None, chrome: bool = False,
 ) -> ResultadoJob:
     """Fase 0: ferramentas explicitamente permitidas, sem autorização genérica.
 
@@ -48,7 +48,8 @@ async def rodar_job_claude(
         disallowed_tools=["Agent", "WebFetch", "WebSearch"] if local else ["Bash", "Write", "Edit", "Agent"],
         strict_mcp_config=local,
         hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto)], on_failure='block')]} if local else None,
-        resume=retomar, max_turns=50 if local else 8,
+        extra_args={"chrome": None} if chrome else {},
+        resume=retomar, max_turns=50 if local or chrome else 8,
         max_buffer_size=32*1024*1024,
         env={"PYTHONIOENCODING": "utf-8"},
     )

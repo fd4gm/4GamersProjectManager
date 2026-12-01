@@ -6,40 +6,82 @@ from pathlib import Path
 from app import midias, processos
 from app.estado import gravar_json
 
-TIPOS = {'.mp3':'musica','.wav':'sfx','.m4a':'musica','.ogg':'sfx','.png':'imagem','.jpg':'imagem','.jpeg':'imagem','.webp':'imagem','.mp4':'video','.mov':'video','.glb':'3d','.fbx':'3d','.obj':'3d'}
+TIPOS = {'.mp3':'musica','.wav':'sfx','.m4a':'musica','.ogg':'sfx','.png':'imagem','.jpg':'imagem','.jpeg':'imagem','.webp':'imagem','.mp4':'video','.mov':'video','.glb':'3d','.fbx':'3d','.obj':'3d','.flac':'musica','.aac':'musica','.aiff':'sfx','.gif':'imagem','.avif':'imagem','.mkv':'video','.webm':'video','.blend':'3d','.gltf':'3d'}
 
 def classificar(nome):
     text = nome.lower().replace('_',' ').replace('-',' ')
-    if any(s in text for s in ('witcher','toguro')): return 'protegido'
-    if any(s in text for s in ('ncs','copyright free','kevin macleod','monstercat')): return 'livre'
-    if any(s in text for s in ('ost','official video','lyrics')): return 'protegido'
+    if any(s in text for s in ('witcher','toguro','official video','lyrics')): return 'protegido'
+    # Nome de artista/canal não comprova autorização para uma gravação específica.
     return 'desconhecido'
+
 
 def ler(root):
     return midias.ler(Path(root)/'_indice.json', {'itens':[]})
 
+
+def metadados(rel):
+    import unicodedata
+    path=Path(rel)
+    texto=unicodedata.normalize('NFKD',rel).encode('ascii','ignore').decode().lower()
+    partes=texto.replace('\\','/').split('/')
+    tipo=TIPOS[path.suffix.lower()]
+    if any(p in ('sfx','sons','efeitos sonoros') for p in partes[:-1]): tipo='sfx'
+    elif any(p in ('musicas','music','trilhas') for p in partes[:-1]) and tipo in ('musica','sfx'): tipo='musica'
+    elif 'personagens' in partes[:-1]: tipo='personagem'
+    tags=list(dict.fromkeys(t for t in re.findall(r'[a-z0-9]+',texto.rsplit('.',1)[0]) if len(t)>2 and not t.isdigit()))[:24]
+    grupos={'suspense':['suspense','tension','tense','thriller'],'mistério':['mystery','misterio','dark'],
+            'investigação':['detective','investig','spy'],'briga':['fight','battle','combat','briga'],
+            'épico':['epic','epico'],'alegre':['happy','fun','upbeat','alegre'],'calmo':['calm','relax','chill'],
+            'terror':['horror','scary','terror'],'humor':['comedy','funny','comedia']}
+    vibes=[tag for tag,palavras in grupos.items() if any(p in texto for p in palavras)]
+    generos=[g for g in ('rock','jazz','lofi','ambient','cinematic','orchestral','hip hop','electronic','funk','pop','metal') if g in texto]
+    return {'nome':path.stem,'pasta':path.parent.as_posix(),'tipo':tipo,'tags':tags,'vibes':vibes,'generos':generos,'origem_tags':'nome_e_pasta'}
+
+
 async def indexar(root, log=lambda _:None):
+    from datetime import datetime, timezone
     root = Path(root).resolve()
     if not root.is_dir(): raise ValueError('Configure uma Biblioteca existente.')
     anteriores = {i['arquivo']:i for i in ler(root)['itens']}
+    # Recupera metadados de arquivos movidos somente quando a assinatura é única.
+    assinaturas={}
+    for i in anteriores.values(): assinaturas.setdefault(i.get('assinatura'),[]).append(i)
     itens=[]
     for path in sorted(root.rglob('*')):
         if not path.is_file() or path.suffix.lower() not in TIPOS or not path.resolve().is_relative_to(root): continue
         rel=path.relative_to(root).as_posix()
+        stat=path.stat(); signature=f'{stat.st_size}:{stat.st_mtime_ns}'
+        candidatos=assinaturas.get(signature,[])
         old=anteriores.get(rel,{})
-        signature=f'{path.stat().st_size}:{path.stat().st_mtime_ns}'
-        item={'arquivo':rel,'tipo':TIPOS[path.suffix.lower()], 'tags':re.findall(r'\w+',path.stem.lower()),
-              'copyright':old.get('copyright') if old.get('revisado') else classificar(path.stem),
-              'revisado':old.get('revisado',False),'assinatura':signature,'duracao':old.get('duracao')}
-        if 'personag' in rel.lower(): item['tipo']='personagem'
-        if item['tipo'] in ('musica','sfx','video') and old.get('assinatura')!=signature:
+        if not old and len(candidatos)==1 and candidatos[0]['arquivo'] not in [rel] and not (root/candidatos[0]['arquivo']).exists(): old=candidatos[0]
+        igual=old.get('assinatura')==signature
+        item={**metadados(rel),'arquivo':rel,'copyright':classificar(path.stem),'revisado':False,
+              'assinatura':signature,'duracao':old.get('duracao') if igual else None,'fontes':[]}
+        if igual:
+            for key in ('copyright','revisado','fontes','condicoes','pesquisado_em','pesquisa_assinatura'):
+                if key in old and (key!='copyright' or old.get('revisado') or old.get('pesquisado_em')): item[key]=old[key]
+            if old.get('pesquisado_em'):
+                for key in ('tags','vibes','generos','origem_tags'):
+                    if key in old: item[key]=old[key]
+        if item['tipo'] in ('musica','sfx','video') and not igual:
             result=await processos.executar(['ffprobe','-v','error','-show_entries','format=duration','-of','json',path],timeout=30)
             try: item['duracao']=float(json.loads(result['stdout'])['format']['duration'])
-            except (ValueError,KeyError): item['aviso']='Duração indisponível'
+            except (ValueError,KeyError,TypeError): item['aviso']='Duração indisponível'
         itens.append(item)
-    gravar_json(root/'_indice.json',{'itens':itens})
-    log(f'{len(itens)} itens indexados. Copyright heurístico exige conferência.')
-    return {'itens':itens}
+        if len(itens)%100==0: log(f'{len(itens)} arquivos catalogados…')
+    data={'versao':2,'atualizado_em':datetime.now(timezone.utc).isoformat(),'itens':itens}
+    gravar_json(root/'_indice.json',data)
+    log(f'{len(itens)} itens catalogados na estrutura atual. Nenhuma mídia foi movida.')
+    return data
+
+
+def arquivo_midia(root, arquivo):
+    root=Path(root).resolve()
+    path=(root/arquivo).resolve()
+    if not path.is_relative_to(root) or path.suffix.lower() not in TIPOS or not path.is_file():
+        raise ValueError('Arquivo de mídia não encontrado na Biblioteca.')
+    return path
+
 
 def copyright(root,arquivo,valor):
     if valor not in ('livre','protegido','desconhecido'): raise ValueError('Copyright inválido.')

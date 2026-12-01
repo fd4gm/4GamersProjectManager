@@ -156,7 +156,7 @@ document.addEventListener('alpine:init',()=>{
  destroy(){clearTimeout(this.timer)}
  }));
 });
-document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({base:'',dados:{itens:[]},plano:{},erro:'',ocupado:false,pessoas:['Rodrigo','Marcos','Fellipe','Geral'],
+document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({aba:'midias',base:'',dados:{itens:[]},plano:{},erro:'',ocupado:false,pessoas:['Rodrigo','Marcos','Fellipe','Geral'],
  async init(){this.base='/api/projeto/'+encodeURIComponent(this.$el.dataset.nome);await this.carregar()},
  async carregar(){try{this.dados=await api(this.base+'/inventario');this.plano=this.dados.plano||{}}catch(e){this.erro=e.message}},
  async acao(fn){this.erro='';this.ocupado=true;try{await fn();sound('success')}catch(e){this.erro=e.message;sound('error')}finally{this.ocupado=false}},
@@ -183,8 +183,40 @@ document.addEventListener('alpine:init',()=>Alpine.data('publicacaoPanel',()=>({
 document.addEventListener('alpine:init',()=>Alpine.data('agendaPanel',()=>({mes:new Date().toISOString().slice(0,7),dados:{itens:[],slots:[]},erro:'',
  async executar(fn){this.erro='';try{await fn()}catch(e){this.erro=e.message;sound('error')}},
  async carregar(){await this.executar(async()=>{this.dados=await api('/api/agenda?mes='+this.mes)})},
- dias(){const [y,m]=this.mes.split('-').map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>this.mes+'-'+String(i+1).padStart(2,'0'))},
+ dias(){if(!/^\d{4}-\d{2}$/.test(this.mes))return [];const [y,m]=this.mes.split('-').map(Number),primeiro=new Date(y,m-1,1),inicio=new Date(y,m-1,1-primeiro.getDay());return Array.from({length:42},(_,i)=>{const d=new Date(inicio);d.setDate(inicio.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})},
+ hoje(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')},
+ mover(delta){const [y,m]=this.mes.split('-').map(Number),d=new Date(y,m-1+delta,1);this.mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');this.carregar()},
+
  async consultar(){await this.executar(async()=>{await api('/api/agenda/consultar',{method:'POST'});location.href='/jobs'})},
  async salvar(item,pular=false){await this.executar(async()=>{await api('/api/agenda/'+item.id,{method:'PUT',body:JSON.stringify({...item,pular})});await this.carregar();sound('success')})},
  async aprovar(item){await this.executar(async()=>{await api('/api/agenda/'+item.id,{method:'PUT',body:JSON.stringify(item)});await api('/api/agenda/'+item.id+'/aprovar',{method:'POST'});await this.carregar();sound('success')})}
 })));
+
+document.addEventListener('alpine:init',()=>Alpine.data('bibliotecaPanel',()=>({
+ itens:[],busca:'',tipo:'',pasta:'',genero:'',vibe:'',licenca:'',pagina:1,erro:'',situacao:'',ocupado:false,
+ tipos:{'':'Tudo',musica:'Músicas',sfx:'Efeitos sonoros',imagem:'Imagens',video:'Vídeos',personagem:'Personagens','3d':'Modelos 3D'},licencas:{livre:'Uso permitido · ver condições',protegido:'Protegida',desconhecido:'Licença não identificada'},
+ normal(v){return String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()},
+ get categoria(){return this.itens.filter(i=>!this.tipo||i.tipo===this.tipo)},
+ get pastas(){return [...new Set(this.categoria.map(i=>i.pasta||i.arquivo.split('/').slice(0,-1).join('/')))].sort()},
+ get generos(){return [...new Set(this.categoria.flatMap(i=>i.generos||[]))].sort()},get vibes(){return [...new Set(this.categoria.flatMap(i=>i.vibes||[]))].sort()},
+ get filtrados(){const termos=this.normal(this.busca).split(/\s+/).filter(Boolean);return this.categoria.filter(i=>(!this.pasta||(i.pasta||i.arquivo.split('/').slice(0,-1).join('/'))===this.pasta)&&(!this.genero||(i.generos||[]).includes(this.genero))&&(!this.vibe||(i.vibes||[]).includes(this.vibe))&&(!this.licenca||i.copyright===this.licenca)&&termos.every(t=>this.normal([i.arquivo,...(i.tags||[]),...(i.generos||[]),...(i.vibes||[])].join(' ')).includes(t)))},
+ get paginas(){return Math.max(1,Math.ceil(this.filtrados.length/24))},get paginaAtual(){return Math.min(this.pagina,this.paginas)},get visiveis(){return this.filtrados.slice((this.paginaAtual-1)*24,this.paginaAtual*24)},
+ limpar(){this.busca=this.tipo=this.pasta=this.genero=this.vibe=this.licenca='';this.pagina=1},
+ midia(i){return '/api/biblioteca/midia?arquivo='+encodeURIComponent(i.arquivo)},
+ pararOutros(e){sfx.parar();this.$root.querySelectorAll('audio,video').forEach(m=>{if(m!==e.target)m.pause()})},
+ async carregar(){try{const d=await api('/api/biblioteca');this.itens=d.itens;this.situacao=d.pesquisa?.mensagem||'Atualize o índice para catalogar a organização atual das pastas.'}catch(e){this.erro=e.message}},
+ async indexar(){this.ocupado=true;try{await api('/api/biblioteca/indexar',{method:'POST'});location.href='/jobs'}catch(e){this.erro=e.message;this.ocupado=false}}
+})));
+
+document.addEventListener('alpine:init',()=>{
+ Alpine.data('regrasFormato',()=>({regra:null,nova:'',aviso:'',nomes:{transcrever:'Transcrição',formato:'Identificar formato',cortes:'Edição de cortes',biblioteca:'Selecionar assets',motion:'Motion',render:'Render final',textos:'Textos',thumbs:'Thumbnails',melhores_cortes:'Melhores cortes',agendar:'Agenda'},
+ selecionar(chave,formatos){const f=formatos.find(f=>f.chave===chave);this.regra=f?JSON.parse(JSON.stringify(f)):null;this.aviso=''},
+ mover(i,delta){const e=this.regra.etapas.splice(i,1)[0];this.regra.etapas.splice(i+delta,0,e)},
+ adicionar(){if(this.nova&&!this.regra.etapas.includes(this.nova))this.regra.etapas.push(this.nova);this.nova=''},
+ async salvar(){try{await api('/api/formatos',{method:'PUT',body:JSON.stringify(this.regra)});await this.carregarFormatos();this.aviso='Regras salvas.';sound('success')}catch(e){this.aviso=e.message}}
+ }));
+ Alpine.data('calendarioConfig',()=>({dados:{longos:{},curtos:{}},msg:'',dias:{seg:'Seg',ter:'Ter',qua:'Qua',qui:'Qui',sex:'Sex',sab:'Sáb',dom:'Dom'},
+ async carregar(){try{this.dados=(await api('/api/calendario')).dados;for(const grupo of ['longos','curtos'])for(const horarios of Object.values(this.dados[grupo]))for(const slot of horarios){slot.dias??=[slot.dia];delete slot.dia;slot.ativo??=true}}catch(e){this.msg=e.message}},
+ async salvar(){try{await api('/api/calendario',{method:'PUT',body:JSON.stringify({dados:this.dados})});this.msg='Calendário salvo.';sound('success')}catch(e){this.msg=e.message}}
+ }));
+});

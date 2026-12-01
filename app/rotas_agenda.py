@@ -33,13 +33,14 @@ def registrar(app,config,jobs,templates,contexto):
     def consultar():return jobs.criar('agenda_consulta',{},'Consultar mLabs (somente leitura)')
 
     @router.get('/api/calendario')
-    def regras():return {'yaml':agenda.CALENDARIO.read_text(encoding='utf-8')}
+    def regras():return {'yaml':agenda.CALENDARIO.read_text(encoding='utf-8'),'dados':agenda.calendario()}
 
     @router.put('/api/calendario')
     def salvar_regras(value:dict):
-        agenda.validar_calendario(value['yaml'])
+        texto=value['yaml'] if 'yaml' in value else agenda.yaml.safe_dump(value['dados'],allow_unicode=True,sort_keys=False)
+        agenda.validar_calendario(texto)
         with agenda._lock:
-            temp=agenda.CALENDARIO.with_suffix('.tmp');temp.write_text(value['yaml'],encoding='utf-8');temp.replace(agenda.CALENDARIO)
+            temp=agenda.CALENDARIO.with_suffix('.tmp');temp.write_text(texto,encoding='utf-8');temp.replace(agenda.CALENDARIO)
         return {'ok':True}
 
     @router.post('/api/projeto/{nome}/agenda')

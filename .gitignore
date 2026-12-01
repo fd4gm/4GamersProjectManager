@@ -7,4 +7,5 @@ spikes/resultados/
 spikes/*.log
 spikes/modelos/
 .env
+/.pm/
 

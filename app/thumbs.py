@@ -11,7 +11,10 @@ def slug(text):
     return re.sub('[^a-z0-9]+','-',unicodedata.normalize('NFKD',text).encode('ascii','ignore').decode().lower()).strip('-')[:100]
 
 def recortes(root):
-    root=Path(root)/'Imagens/ParaThumb/GPT/PNG'
+    base=Path(root)/'Imagens/ParaThumb'
+    candidatos=[base/'Fotos_Rodrigo-Marcos_SemFundo',base/'GPT/PNG']
+    root=next((p for p in candidatos if p.is_dir() and any(p.glob('*.png'))),None)
+    if root is None: raise ValueError('Pasta de recortes sem fundo não encontrada na Biblioteca.')
     old=midias.ler(root/'_indice.json',{}).get('itens',[])
     mapa={i['arquivo']:i for i in old}
     itens=[mapa.get(p.name,{'arquivo':p.name,'pessoa':p.stem.split('_')[0],'expressao':'revisar','olhar':'revisar','bracos':'revisar','enquadramento':'revisar'}) for p in sorted(root.glob('*.png'))]
