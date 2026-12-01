@@ -34,7 +34,7 @@ async def executar(projeto,cfg,log,thumb_handler,um_passo=False,executores=None)
         log('Este formato apenas organiza arquivos.');return
     for etapa in rules['etapas']:
         status=midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).get(etapa,{}).get('status')
-        if status=='aguardando_confirmacao':
+        if status in ('aguardando_confirmacao','aguardando_resposta'):
             log('Aguardando confirmação: '+etapa);return
         if completo(projeto,etapa,status):continue
         if etapa=='transcrever' and 'cortes' in rules['etapas'] and midias.ler(projeto/'.pm/formato.json',{}).get('confirmado'):
@@ -59,7 +59,7 @@ async def executar(projeto,cfg,log,thumb_handler,um_passo=False,executores=None)
             elif etapa=='agendar':
                 agenda.Agenda(cfg).preparar(projeto.name);midias.estado(projeto,etapa,'aguardando_confirmacao')
         except BaseException as exc:
-            midias.estado(projeto,etapa,'erro',erro=str(exc) or 'Cancelado');raise
+            midias.estado(projeto,etapa,getattr(exc,'status','erro'),erro=str(exc) or 'Cancelado');raise
         after=midias.ler(projeto/'.pm/estado.json',{}).get('etapas',{}).get(etapa,{}).get('status')
         if after=='aguardando_confirmacao' or um_passo:return
 

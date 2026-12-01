@@ -19,7 +19,11 @@ def registrar(app, config, jobs, templates, contexto):
     async def transcricao_job(payload, log):
         from app.transcricao import transcrever
         if str(projeto(payload['nome']))!=payload.get('caminho'):raise ValueError('Pasta de projetos mudou; crie um novo job.')
-        await transcrever(projeto(payload['nome']), config.ler().ferramentas, log, payload.get('limite'))
+        if payload.get('extra',{}).get('informacoes_adicionais') or payload.get('extra',{}).get('retomar'):
+            from app.producao import transcrever_assistido
+            await transcrever_assistido(projeto(payload['nome']),config.ler(),log,payload['extra'])
+        else:
+            await transcrever(projeto(payload['nome']), config.ler().ferramentas, log, payload.get('limite'))
     jobs.handlers['transcrever'] = transcricao_job
 
     async def produzir_job(payload, log):
@@ -36,6 +40,52 @@ def registrar(app, config, jobs, templates, contexto):
         else:
             await editar(path, config.ler(), etapa, log, payload.get('extra'))
     jobs.handlers['producao'] = produzir_job
+
+    @router.get('/api/projeto/{nome}/rascunhos')
+    def rascunhos(nome:str):
+        import json
+        projeto(nome)
+        textos={}
+        for job in jobs.listar():
+            payload=json.loads(job['payload'])
+            if payload.get('nome')!=nome:continue
+            etapa=payload.get('etapa') or ('transcrever' if job['tipo']=='transcrever' else '')
+            texto=payload.get('extra',{}).get('informacoes_adicionais','')
+            if etapa and texto and etapa not in textos:textos[etapa]=texto
+        return textos
+
+    def contexto_resposta(job_id):
+        import json
+        job=jobs.obter(job_id)
+        if job['status'] in ('rodando','pendente'):raise HTTPException(409,'Aguarde a sessão parar antes de responder.')
+        if job['tipo'] not in ('producao','transcrever'):raise ValueError('Este job não tem sessão de edição para responder.')
+        payload=json.loads(job['payload'])
+        path=projeto(payload['nome'])
+        if str(path)!=payload.get('caminho'):raise ValueError('A pasta do projeto mudou.')
+        sessao=None;resposta=''
+        for line in jobs.logs(job_id):
+            try:msg=json.loads(line['mensagem'])
+            except (ValueError,TypeError):continue
+            if not isinstance(msg,dict):continue
+            if msg.get('session_id'):sessao=msg['session_id']
+            if msg.get('tipo')=='ResultMessage':resposta=msg.get('conteudo','')
+        import re
+        if not isinstance(sessao,str) or not re.fullmatch(r'[a-zA-Z0-9-]{1,100}',sessao):raise ValueError('Este job não possui sessão Claude recuperável.')
+        return job,payload,sessao,resposta
+
+    @router.get('/api/jobs/{job_id}/resposta')
+    def ler_resposta(job_id:str):
+        _,_,sessao,resposta=contexto_resposta(job_id)
+        return {'session_id':sessao,'resposta':resposta}
+
+    @router.post('/api/jobs/{job_id}/resposta')
+    def responder(job_id:str,value:Execucao):
+        job,payload,sessao,_=contexto_resposta(job_id)
+        exigir_ocioso(payload['nome'])
+        if not value.informacoes_adicionais.strip():raise ValueError('Escreva uma resposta.')
+        payload['extra']={**payload.get('extra',{}),'retomar':sessao,'resposta_usuario':value.informacoes_adicionais.strip()}
+        payload['respondendo_job']=job_id
+        return jobs.criar(job['tipo'],payload,'Continuação · '+payload.get('etapa','transcrição')+' · '+payload['nome'])
 
     @router.get('/api/projeto/{nome}/estado')
     def status(nome: str):
@@ -110,10 +160,11 @@ def registrar(app, config, jobs, templates, contexto):
         return {'ok':True}
 
     @router.post('/api/projeto/{nome}/transcrever')
-    def transcrever(nome: str):
+    def transcrever(nome: str,value:Execucao=Execucao()):
         from app.transcricao import exigir_renomeado
         exigir_renomeado(projeto(nome))
-        return jobs.criar('transcrever', {'nome': nome,'caminho':str(projeto(nome))}, 'Transcrição · ' + nome)
+        exigir_ocioso(nome)
+        return jobs.criar('transcrever', {'nome': nome,'caminho':str(projeto(nome)),'extra':{'informacoes_adicionais':value.informacoes_adicionais.strip()}}, 'Transcrição · ' + nome)
 
     @router.get('/api/projeto/{nome}/transcricao')
     def ler_transcricao(nome: str):

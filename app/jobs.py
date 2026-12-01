@@ -42,7 +42,7 @@ class Jobs:
                 CREATE INDEX IF NOT EXISTS logs_job ON logs(job_id, id);
             """)
             columns = {r[1] for r in conn.execute('PRAGMA table_info(jobs)')}
-            for name, default in [('tipo', 'teste'), ('payload', '{}')]:
+            for name, default in [('tipo', 'teste'), ('payload', '{}'), ('iniciado',''), ('finalizado','')]:
                 if name not in columns:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'")
             for row in conn.execute("SELECT id FROM jobs WHERE status='rodando'").fetchall():
@@ -52,14 +52,36 @@ class Jobs:
 
     def listar(self):
         with closing(self.db()) as conn:
-            return [dict(row) for row in conn.execute("SELECT * FROM jobs ORDER BY criado DESC, rowid DESC LIMIT 100")]
+            return [self.tempos(dict(row),conn) for row in conn.execute("SELECT * FROM jobs ORDER BY criado DESC, rowid DESC LIMIT 100")]
+
+    def tempos(self,job,conn):
+        inicio=job.get('iniciado')
+        job['decorrido_segundos']=0;job['restante_segundos']=None
+        if inicio:
+            fim=job.get('finalizado') or agora()
+            decorrido=max(0,int((datetime.fromisoformat(fim)-datetime.fromisoformat(inicio)).total_seconds()))
+            job['decorrido_segundos']=decorrido
+            if job['status']=='rodando':
+                etapa=json.loads(job['payload']).get('etapa')
+                historico=[]
+                for row in conn.execute("SELECT iniciado,finalizado,payload FROM jobs WHERE tipo=? AND status='feito' AND iniciado!='' AND finalizado!='' ORDER BY criado DESC LIMIT 20",(job['tipo'],)):
+                    if json.loads(row['payload']).get('etapa')==etapa:
+                        historico.append((datetime.fromisoformat(row['finalizado'])-datetime.fromisoformat(row['iniciado'])).total_seconds())
+                if historico:
+                    from statistics import median
+                    restante=int(median(historico))-decorrido
+                    if restante>0:job['restante_segundos']=restante
+        row=conn.execute('SELECT hora FROM logs WHERE job_id=? ORDER BY id DESC LIMIT 1',(job['id'],)).fetchone()
+        job['ultima_atividade']=row['hora'] if row else job['criado']
+        return job
 
     def obter(self, job_id):
         with closing(self.db()) as conn:
             row = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
         if row is None:
             raise KeyError("Job não encontrado.")
-        return dict(row)
+        with closing(self.db()) as conn:
+            return self.tempos(dict(row),conn)
 
     def projeto_ocupado(self,nome):
         with closing(self.db()) as conn:
@@ -98,6 +120,7 @@ class Jobs:
         with closing(self.db()) as conn, conn:
             changed = conn.execute("UPDATE jobs SET status='cancelado' WHERE id=? AND status IN ('pendente','rodando')", (job_id,)).rowcount
             if changed:
+                conn.execute('UPDATE jobs SET finalizado=? WHERE id=?',(agora(),job_id))
                 conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), "Cancelado pelo usuário."))
         return self.obter(job_id)
 
@@ -106,6 +129,8 @@ class Jobs:
             changed = conn.execute("UPDATE jobs SET status=?,progresso=? WHERE id=? AND status IN ('pendente','rodando')",
                                    (status, progresso, job_id)).rowcount
             if changed:
+                if status=='rodando':conn.execute("UPDATE jobs SET iniciado=? WHERE id=? AND iniciado=''",(agora(),job_id))
+                elif status in ('feito','erro','aguardando_resposta','cancelado'):conn.execute('UPDATE jobs SET finalizado=? WHERE id=?',(agora(),job_id))
                 conn.execute("INSERT INTO logs(job_id,hora,mensagem) VALUES(?,?,?)", (job_id, agora(), mensagem))
         return bool(changed)
 
@@ -135,7 +160,7 @@ class Jobs:
                     if self.obter(job_id)['status'] != 'cancelado':
                         raise
                 except Exception as exc:
-                    self.atualizar(job_id, 'erro', self.obter(job_id)['progresso'], str(exc))
+                    self.atualizar(job_id, getattr(exc,'status','erro'), self.obter(job_id)['progresso'], str(exc))
                     with closing(self.db()) as conn, conn:
                         conn.execute('UPDATE jobs SET erro=? WHERE id=?', (str(exc), job_id))
                 finally:

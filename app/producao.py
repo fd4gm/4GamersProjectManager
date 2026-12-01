@@ -22,6 +22,10 @@ class Artefatos(BaseModel):
     observacoes: str = ''
 
 
+class AguardandoResposta(ValueError):
+    status = 'aguardando_resposta'
+
+
 def extrair_json(text):
     text = text.strip()
     blocos=re.findall(r'```json\s*([\s\S]*?)```',text)
@@ -35,10 +39,11 @@ def extrair_json(text):
 
 
 def prompt(nome, dados):
-    return (Path(__file__).parent / 'prompts' / (nome + '.md')).read_text(encoding='utf-8') + '\nDADOS:\n' + json.dumps(dados, ensure_ascii=False, default=str)
+    return (Path(__file__).parent / 'prompts' / (nome + '.md')).read_text(encoding='utf-8') + '\nEm retomada, resposta_usuario corrige e tem prioridade sobre instruções anteriores. Reutilize o trabalho salvo. Se precisar de esclarecimento, retorne JSON {"status":"aguardando_resposta","pergunta":"pergunta concreta"}; não declare conclusão sem os artefatos exigidos.\nDADOS:\n' + json.dumps(dados, ensure_ascii=False, default=str)
 
 
 async def chamar(projeto, etapa, dados, modelo, log, local=False):
+    log({'evento':'progresso','percentual':10,'mensagem':'Sessão Claude em execução. A porcentagem avança por etapas; duração variável.'})
     leitura=['Read','Skill'] if etapa=='textos' else ['Read']
     if etapa=='episodio': leitura=['Read','ToolSearch','mcp__youtube-4gamers__listar_videos','mcp__claude_ai_mLabs__list_scheduled_posts']
     if etapa=='agenda': leitura=['ToolSearch','mcp__claude_ai_mLabs__list_profiles','mcp__claude_ai_mLabs__list_scheduled_posts']
@@ -49,8 +54,15 @@ async def chamar(projeto, etapa, dados, modelo, log, local=False):
     if result.status != 'feito':
         raise ValueError(result.resposta)
     try:
-        return modelo.model_validate(extrair_json(result.resposta))
+        parsed=extrair_json(result.resposta)
+        if isinstance(parsed,dict) and parsed.get('status')=='aguardando_resposta':
+            raise AguardandoResposta(str(parsed.get('pergunta') or result.resposta))
+        return modelo.model_validate(parsed)
+    except AguardandoResposta:
+        raise
     except (ValueError, TypeError) as exc:
+        if result.session_id and result.resposta.strip() and not result.resposta.lstrip().startswith(('{','[','```')):
+            raise AguardandoResposta(result.resposta) from exc
         raise ValueError(f'Resposta inválida: {result.resposta}\n{exc}') from exc
 
 
@@ -110,6 +122,7 @@ async def editar(projeto, cfg, etapa, log, extra=None):
     midias.estado(projeto, etapa, 'rodando')
     try:
         value = await chamar(projeto, etapa, dados, Artefatos, log, local=True)
+        log({'evento':'progresso','percentual':95,'mensagem':'Validando os arquivos entregues.'})
         if etapa in ('motion','melhores_cortes') and not any(Path(p).suffix.lower()=='.mp4' for p in value.arquivos):
             raise ValueError('A etapa precisa entregar um MP4 real.')
         if etapa == 'cortes' and not {'.xml', '.mp4'}.issubset({Path(p).suffix.lower() for p in value.arquivos}):
@@ -122,5 +135,25 @@ async def editar(projeto, cfg, etapa, log, extra=None):
         midias.estado(projeto, etapa, 'feito')
         return value.model_dump()
     except BaseException as exc:
-        midias.estado(projeto, etapa, 'erro', erro=str(exc) or 'Cancelado')
+        midias.estado(projeto, etapa, getattr(exc,'status','erro'), erro=str(exc) or 'Cancelado')
+        raise
+
+
+async def transcrever_assistido(projeto,cfg,log,extra):
+    exigir_renomeado(projeto)
+    dados={'projeto':str(projeto),'ferramentas':cfg.ferramentas,'python':__import__('sys').executable,**extra}
+    midias.estado(projeto,'transcrever','rodando')
+    try:
+        value=await chamar(projeto,'transcrever',dados,Artefatos,log,local=True)
+        for rel in value.arquivos:
+            path=(projeto/rel).resolve()
+            if not path.is_relative_to((projeto/'CorteAuto').resolve()) or not path.is_file():raise ValueError('Resultado fora de CorteAuto ou ausente: '+rel)
+        # O contrato exige um resumo normalizado para identificação de formato.
+        resumos=[midias.ler(projeto/rel,{}) for rel in value.arquivos if rel.lower().endswith('.json')]
+        resumo=next((r for r in resumos if isinstance(r,dict) and isinstance(r.get('takes'),list) and r['takes']),None)
+        if resumo is None:raise ValueError('Falta o JSON de transcrição com takes e segmentos.')
+        gravar_json(projeto/'.pm/transcricao.json',resumo)
+        midias.estado(projeto,'transcrever','feito')
+    except BaseException as exc:
+        midias.estado(projeto,'transcrever',getattr(exc,'status','erro'),erro=str(exc))
         raise

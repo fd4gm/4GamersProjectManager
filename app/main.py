@@ -305,7 +305,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
                     yield f"id: {cursor}\nevent: log\ndata: {json.dumps(line, ensure_ascii=False)}\n\n"
                 current = jobs.obter(job_id)
                 yield f"event: status\ndata: {json.dumps(current, ensure_ascii=False)}\n\n"
-                if current["status"] in ("feito", "erro", "cancelado"):
+                if current["status"] in ("feito", "erro", "cancelado", "aguardando_resposta"):
                     yield "event: fim\ndata: {}\n\n"
                     break
                 await asyncio.sleep(0.4)

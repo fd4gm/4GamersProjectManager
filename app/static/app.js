@@ -1,4 +1,4 @@
-const statusLabel = s => ({pendente:'Na fila',rodando:'Em andamento',feito:'Concluído',erro:'Erro',cancelado:'Cancelado'}[s] || s);
+const statusLabel = s => ({pendente:'Na fila',rodando:'Em andamento',feito:'Concluído',erro:'Erro',cancelado:'Cancelado',aguardando_resposta:'Aguardando resposta'}[s] || s);
 const formatDate = s => new Date(s).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function api(url, options={}) {
   const response = await fetch(url, {...options, headers:{'Content-Type':'application/json','X-PM-Request':'1',...options.headers}});
@@ -131,6 +131,12 @@ document.addEventListener('alpine:init', ()=>{
     async verificar(){this.checando=true;const snapshot=JSON.stringify(this.config);try{const result=await api('/api/sistema',{method:'POST',body:snapshot});if(snapshot===JSON.stringify(this.config))this.checks=result;}catch(e){this.notify(e.message,'error');}finally{this.checando=false;}}
   }));
   Alpine.data('jobsPanel', ()=>({
+    respostaTexto:'',respostaAnterior:'',respondendo:false,respostaJob:'',
+    duracao(s){return Math.floor(s/60)+' min'},
+    estimativa(job){if(job.status!=='rodando')return '';return job.restante_segundos===null?'Estimativa: sem histórico suficiente ou prazo excedido':'Restante ≈ '+Math.max(1,Math.ceil(job.restante_segundos/60))+' min (histórico)'},
+    salvarResposta(){try{localStorage.setItem('pm-resposta-'+this.respostaJob,this.respostaTexto)}catch{}},
+    async abrirResposta(){try{const d=await api('/api/jobs/'+this.selecionado.id+'/resposta');this.respostaJob=this.selecionado.id;this.respostaAnterior=d.resposta;this.respostaTexto=localStorage.getItem('pm-resposta-'+this.respostaJob)||'';this.$refs.responder.showModal()}catch(e){this.notify(e.message,'error')}},
+    async enviarResposta(){this.respondendo=true;try{this.salvarResposta();const j=await api('/api/jobs/'+this.respostaJob+'/resposta',{method:'POST',body:JSON.stringify({informacoes_adicionais:this.respostaTexto})});this.$refs.responder.close();this.selecionar(j);await this.carregar()}catch(e){this.notify(e.message,'error')}finally{this.respondendo=false}},
     items:[],selecionado:null,logs:[],copiando:false,logCompleto:'',ocupado:false,conectado:false,es:null,timer:null,
     async init(){await this.carregar();this.timer=setInterval(()=>this.carregar(),2500);},
     destroy(){clearInterval(this.timer);this.es?.close();},
@@ -161,8 +167,9 @@ document.addEventListener('alpine:init',()=>Alpine.data('projetoPanel',()=>({aba
  statusProjeto:{},etapaExecucao:'',informacoes:'',etapaManual:'renomear',arquivosManuais:'',feitoManual:false,
  async init(){this.base='/api/projeto/'+encodeURIComponent(this.$el.dataset.nome);await this.carregar();await this.atualizarEstado()},
  async atualizarEstado(){await this.acao(async()=>{this.statusProjeto=await api(this.base+'/estado')})},
- prepararExecucao(etapa){this.etapaExecucao=etapa;this.informacoes='';this.$refs.execucao.showModal()},
- async executarPrompt(){await this.acao(async()=>{await api(this.base+'/etapa/'+this.etapaExecucao,{method:'POST',body:JSON.stringify({informacoes_adicionais:this.informacoes})});this.$refs.execucao.close();location.href='/jobs'})},
+ salvarRascunho(){try{localStorage.setItem('pm-instrucoes-'+this.base+'-'+this.etapaExecucao,this.informacoes)}catch{}},
+ async prepararExecucao(etapa){this.etapaExecucao=etapa;let salvo=null;try{salvo=localStorage.getItem('pm-instrucoes-'+this.base+'-'+etapa)}catch{};this.informacoes=salvo??'';if(salvo===null){try{this.informacoes=(await api(this.base+'/rascunhos'))[etapa]||''}catch{}}this.$refs.execucao.showModal()},
+ async executarPrompt(){this.salvarRascunho();await this.acao(async()=>{await api(this.base+(this.etapaExecucao==='transcrever'?'/transcrever':'/etapa/'+this.etapaExecucao),{method:'POST',body:JSON.stringify({informacoes_adicionais:this.informacoes})});this.$refs.execucao.close();location.href='/jobs'})},
  selecionarManual(){const e=this.statusProjeto.estado?.etapas?.[this.etapaManual];this.feitoManual=e?.status==='feito';this.arquivosManuais=(this.statusProjeto.resultados?.[this.etapaManual]?.arquivos||[]).join('\n')},
  async salvarManual(){await this.acao(async()=>{this.statusProjeto=await api(this.base+'/etapa-manual/'+this.etapaManual,{method:'PUT',body:JSON.stringify({feito:this.feitoManual,arquivos:this.arquivosManuais.split('\n').map(s=>s.trim()).filter(Boolean)})});})},
  async carregar(){try{this.dados=await api(this.base+'/inventario');this.plano=this.dados.plano||{}}catch(e){this.erro=e.message}},
