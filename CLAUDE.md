@@ -3,6 +3,7 @@
 Antes de qualquer tarefa, leia `ESPECIFICACAO.md` (a especificação completa). Trabalhe uma fase por vez (seção 12) e confira os critérios de aceite antes de avançar.
 
 Regras rápidas:
+- Antes de mexer no código, leia `MUDANCAS_CLAUDE_DESKTOP.md`: o Claude Desktop também altera este repositório e registra lá o que fez e por quê.
 - Responda e escreva a interface em português.
 - Tudo local: backend FastAPI só em 127.0.0.1, nada de serviço na nuvem.
 - venv fica em `%LOCALAPPDATA%\4GamersPM\venv`, nunca dentro desta pasta (ela sincroniza no Nextcloud). Frontend sem build (HTMX + Alpine vendorizados).
@@ -19,7 +20,7 @@ Regras rápidas:
 - Nomes de pasta/arquivo sem acento, ç nem espaço (Leilão das Peças = `LDP`).
 - Legenda de post dos curtos: sem emojis, curta. Thumbs vão pelo mLabs (A/B se der; senão só a escolhida + `Thumbs/Titulos-Alternativos.txt`).
 - Cronograma de postagem editável nas Configurações (`regras/calendario.yaml`), sem regras condicionais.
-- ChatGPT: só o projeto "Claude" (link na seção 8.4), aba Work para criações pesadas.
+- ChatGPT: só o projeto "Claude" (link na seção 8.4), aba Work para criações pesadas — só para imagens. Pesquisa de licença/tags da Biblioteca é pela pesquisa web do próprio Claude (`web=True` na ponte), não pelo navegador.
 - Renomear mídias sempre passa pela tela de confirmação; nada do pipeline roda antes disso.
 - Sons da interface (`sfx` em `app/static/app.js`): tudo que é clicável toca som, e nunca dois ao mesmo tempo. O som do clique vem do elemento (`data-sound="open|remove|select|none"`; padrão `click`, `.danger` = `remove`) e é tocado pelo listener global — handlers NÃO chamam `sound()` para o clique, só para resultado (`success`/`error`), que corta o clique. Botão novo que abre diálogo: `data-sound="open"`.
 - Formatos de vídeo vêm de `app/formatos.py` (`<Projetos>/_formatos.json`, editável nas Configurações) — nunca listar formatos fixos no código ou nos templates. Links do menu usam `hx-boost` (sem recarregar a página).

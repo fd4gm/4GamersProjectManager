@@ -282,6 +282,13 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
             raise HTTPException(409, "Aguarde ou cancele o job antes de reenviar.")
         return jobs.criar(old['tipo'], json.loads(old['payload']), old['nome'])
 
+    @app.get('/api/jobs/{job_id}/log')
+    def job_log(job_id: str):
+        job=jobs.obter(job_id)
+        linhas=[f"{job['nome']} — {job['id']}",f"Status: {job['status']} | Progresso: {job['progresso']}%",'']
+        linhas.extend(f"[{l['hora']}] {l['mensagem']}" for l in jobs.logs(job_id))
+        return {'texto':'\n'.join(linhas)}
+
     @app.get("/api/jobs/{job_id}/eventos")
     async def events(job_id: str, request: Request):
         jobs.obter(job_id)

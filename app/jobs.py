@@ -69,6 +69,14 @@ class Jobs:
         with closing(self.db()) as conn:
             return [dict(row) for row in conn.execute("SELECT * FROM logs WHERE job_id=? AND id>? ORDER BY id", (job_id, desde))]
 
+    def registrar_log(self, job_id, mensagem):
+        atual=self.obter(job_id)['progresso']
+        progresso=atual
+        if isinstance(mensagem,dict) and mensagem.get('evento')=='progresso':
+            progresso=max(atual,min(99,max(0,int(mensagem['percentual']))))
+            mensagem=mensagem['mensagem']
+        return self.atualizar(job_id,'rodando',progresso,str(mensagem))
+
     def criar(self, tipo='teste', payload=None, nome='Teste de contagem'):
         job_id = uuid4().hex
         with closing(self.db()) as conn, conn:
@@ -117,7 +125,7 @@ class Jobs:
                     handler = self.handlers.get(job['tipo'])
                     if handler is None:
                         raise ValueError('Executor indisponível: ' + job['tipo'])
-                    await handler(json.loads(job['payload']), lambda msg: self.atualizar(job_id, 'rodando', 0, str(msg)))
+                    await handler(json.loads(job['payload']), lambda msg: self.registrar_log(job_id, msg))
                 task = asyncio.create_task(run_handler())
                 self.active[job_id] = task
                 try:
@@ -127,7 +135,7 @@ class Jobs:
                     if self.obter(job_id)['status'] != 'cancelado':
                         raise
                 except Exception as exc:
-                    self.atualizar(job_id, 'erro', 0, str(exc))
+                    self.atualizar(job_id, 'erro', self.obter(job_id)['progresso'], str(exc))
                     with closing(self.db()) as conn, conn:
                         conn.execute('UPDATE jobs SET erro=? WHERE id=?', (str(exc), job_id))
                 finally:

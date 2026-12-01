@@ -131,7 +131,7 @@ document.addEventListener('alpine:init', ()=>{
     async verificar(){this.checando=true;const snapshot=JSON.stringify(this.config);try{const result=await api('/api/sistema',{method:'POST',body:snapshot});if(snapshot===JSON.stringify(this.config))this.checks=result;}catch(e){this.notify(e.message,'error');}finally{this.checando=false;}}
   }));
   Alpine.data('jobsPanel', ()=>({
-    items:[],selecionado:null,logs:[],ocupado:false,conectado:false,es:null,timer:null,
+    items:[],selecionado:null,logs:[],copiando:false,logCompleto:'',ocupado:false,conectado:false,es:null,timer:null,
     async init(){await this.carregar();this.timer=setInterval(()=>this.carregar(),2500);},
     destroy(){clearInterval(this.timer);this.es?.close();},
     ativo(){return this.selecionado && ['pendente','rodando'].includes(this.selecionado.status);},
@@ -144,6 +144,7 @@ document.addEventListener('alpine:init', ()=>{
       source.addEventListener('fim',()=>{source.close();this.conectado=false;});source.onerror=()=>this.conectado=false;
     },
     async criar(){this.ocupado=true;try{const job=await api('/api/jobs/teste',{method:'POST'});this.selecionar(job);await this.carregar();}catch(e){this.notify(e.message,'error');}finally{this.ocupado=false;}},
+    async copiarLog(){if(!this.selecionado)return;this.copiando=true;const id=this.selecionado.id;try{const r=await api('/api/jobs/'+id+'/log');this.logCompleto=r.texto;try{await navigator.clipboard.writeText(r.texto);this.notify('Log completo copiado.')}catch{this.$refs.logCopia.showModal();await this.$nextTick();this.$refs.textoLog.select()}}catch(e){this.notify(e.message,'error')}finally{this.copiando=false}},
     async cancelar(){try{this.selecionado=await api('/api/jobs/'+this.selecionado.id+'/cancelar',{method:'POST'});await this.carregar();}catch(e){this.notify(e.message,'error');}},
     async reenviar(){try{const job=await api('/api/jobs/'+this.selecionado.id+'/reenviar',{method:'POST'});this.selecionar(job);await this.carregar();}catch(e){this.notify(e.message,'error');}}
   }));
@@ -193,13 +194,19 @@ document.addEventListener('alpine:init',()=>Alpine.data('agendaPanel',()=>({mes:
 })));
 
 document.addEventListener('alpine:init',()=>Alpine.data('bibliotecaPanel',()=>({
- itens:[],busca:'',tipo:'',pasta:'',genero:[],vibe:[],licenca:[],pagina:1,erro:'',situacao:'',ocupado:false,
+ tamanho:'m',modo:'grade',itens:[],busca:'',tipo:'',pasta:'',genero:[],vibe:[],licenca:[],pagina:1,erro:'',situacao:'',ocupado:false,
  tipos:{'':'Tudo',musica:'Músicas',sfx:'Efeitos sonoros',imagem:'Imagens',video:'Vídeos',personagem:'Personagens','3d':'Modelos 3D'},licencas:{livre:'Uso permitido · ver condições',protegido:'Protegida',desconhecido:'Licença não identificada'},
+ init(){try{const v=JSON.parse(localStorage.getItem('pm-biblioteca-visao')||'{}');if(['p','m','g'].includes(v.tamanho))this.tamanho=v.tamanho;if(['grade','lista'].includes(v.modo))this.modo=v.modo}catch{}},
+ visao(tamanho,modo='grade'){this.tamanho=tamanho;this.modo=modo;try{localStorage.setItem('pm-biblioteca-visao',JSON.stringify({tamanho,modo}))}catch{}},
+ get visual(){return ['imagem','video','personagem','3d'].includes(this.tipo)},
+ primeiro(i){return ['musica','sfx'].includes(i.tipo)?(i.generos||[]):(i.temas||[])},
+ segundo(i){return ['musica','sfx'].includes(i.tipo)?(i.vibes||[]):(i.usos||[])},
+ evidencia(i){if(!i.pesquisado_em)return 'Tags inferidas do nome e da pasta.';return (i.fontes?.length?'Classificação com fontes citadas; consulte as condições.':'Tags inferidas pelo Claude; licença não identificada.')+' Classificado em '+i.pesquisado_em.slice(0,10)},
  normal(v){return String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()},
  get categoria(){return this.itens.filter(i=>!this.tipo||i.tipo===this.tipo)},
  get pastas(){return [...new Set(this.categoria.map(i=>i.pasta||i.arquivo.split('/').slice(0,-1).join('/')))].sort()},
- get generos(){return [...new Set(this.categoria.flatMap(i=>i.generos||[]))].sort()},get vibes(){return [...new Set(this.categoria.flatMap(i=>i.vibes||[]))].sort()},
- get filtrados(){const termos=this.normal(this.busca).split(/\s+/).filter(Boolean);return this.categoria.filter(i=>(!this.pasta||(i.pasta||i.arquivo.split('/').slice(0,-1).join('/'))===this.pasta)&&(!this.genero.length||this.genero.some(g=>(i.generos||[]).includes(g)))&&(!this.vibe.length||this.vibe.some(v=>(i.vibes||[]).includes(v)))&&(!this.licenca.length||this.licenca.includes(i.copyright))&&termos.every(t=>this.normal([i.arquivo,...(i.tags||[]),...(i.generos||[]),...(i.vibes||[])].join(' ')).includes(t)))},
+ get generos(){return [...new Set(this.categoria.flatMap(i=>this.primeiro(i)))].sort()},get vibes(){return [...new Set(this.categoria.flatMap(i=>this.segundo(i)))].sort()},
+ get filtrados(){const termos=this.normal(this.busca).split(/\s+/).filter(Boolean);return this.categoria.filter(i=>(!this.pasta||(i.pasta||i.arquivo.split('/').slice(0,-1).join('/'))===this.pasta)&&(!this.genero.length||this.genero.some(g=>this.primeiro(i).includes(g)))&&(!this.vibe.length||this.vibe.some(v=>this.segundo(i).includes(v)))&&(!this.licenca.length||this.licenca.includes(i.copyright))&&termos.every(t=>this.normal([i.arquivo,...(i.tags||[]),...(i.generos||[]),...(i.vibes||[]),...(i.temas||[]),...(i.usos||[])].join(' ')).includes(t)))},
  get paginas(){return Math.max(1,Math.ceil(this.filtrados.length/24))},get paginaAtual(){return Math.min(this.pagina,this.paginas)},get visiveis(){return this.filtrados.slice((this.paginaAtual-1)*24,this.paginaAtual*24)},
  limpar(){this.busca=this.tipo=this.pasta='';this.genero=[];this.vibe=[];this.licenca=[];this.pagina=1},
  midia(i){return '/api/biblioteca/midia?arquivo='+encodeURIComponent(i.arquivo)},

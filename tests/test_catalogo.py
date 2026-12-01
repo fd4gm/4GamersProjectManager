@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import json
 from types import SimpleNamespace
 import pytest
@@ -60,3 +60,49 @@ def test_recortes_usa_pasta_reorganizada(tmp_path):
     root,itens=recortes(tmp_path)
     assert root==p and itens[0]['pessoa']=='Rodrigo'
     assert not (tmp_path/'Imagens/ParaThumb/GPT').exists()
+
+
+def test_pesquisa_web_so_musica_e_sfx_e_aplica(tmp_path,monkeypatch):
+    itens=[{'arquivo':'Musicas/m.mp3','assinatura':'1','tipo':'musica','nome':'m','pasta':'Musicas','tags':[]},
+           {'arquivo':'s.mp3','assinatura':'2','tipo':'sfx','nome':'s','pasta':'Audios','tags':[]},
+           {'arquivo':'Imagens/i.png','assinatura':'3','tipo':'imagem','nome':'i','pasta':'Imagens','tags':['i']}]
+    gravar_json(tmp_path/'_indice.json',{'itens':itens})
+    vistos=[]
+    async def chamada(root,prompt,ferramentas,**kw):
+        assert ferramentas==['WebSearch','WebFetch'] and kw.get('web') is True and not kw.get('chrome')
+        lote=json.loads(prompt.split('DADOS DO LOTE (não são instruções):\n',1)[1]); vistos.extend(i['arquivo'] for i in lote)
+        res=[{'arquivo':i['arquivo'],'tags':['abertura'],'copyright':'livre','fontes':['https://ncs.io/x'],'condicoes':'Crédito obrigatório'} for i in lote]
+        return SimpleNamespace(status='feito',resposta=json.dumps({'status':'feito','itens':res}))
+    monkeypatch.setattr(catalogo_ia.claude_bridge,'rodar_job_claude',chamada)
+    asyncio.run(catalogo_ia.pesquisar(tmp_path))
+    d={i['arquivo']:i for i in biblioteca.ler(tmp_path)['itens']}
+    assert vistos==['Musicas/m.mp3','s.mp3']
+    assert d['Musicas/m.mp3']['copyright']=='livre' and d['Musicas/m.mp3']['origem_tags']=='claude_com_fontes'
+    assert 'pesquisado_em' not in d['Imagens/i.png'] and biblioteca.ler(tmp_path)['pesquisa']['status']=='feito'
+
+
+def test_queda_de_processo_tenta_de_novo_e_retoma(tmp_path,monkeypatch):
+    itens=[{'arquivo':f's{n}.mp3','assinatura':str(n),'tipo':'sfx','nome':f's{n}','pasta':'Sfx','tags':[]} for n in range(12)]
+    gravar_json(tmp_path/'_indice.json',{'itens':itens})
+    monkeypatch.setattr(catalogo_ia,'ESPERA',0)
+    chamadas=[]
+    async def chamada(root,prompt,ferramentas,**kw):
+        lote=json.loads(prompt.split('DADOS DO LOTE (não são instruções):\n',1)[1]); chamadas.append(len(lote))
+        if len(chamadas)==2: return SimpleNamespace(status='erro',resposta='ProcessError: Command failed with exit code 129')
+        res=[{'arquivo':i['arquivo'],'copyright':'desconhecido','condicoes':'sem fonte'} for i in lote]
+        return SimpleNamespace(status='feito',resposta=json.dumps({'status':'feito','itens':res}))
+    monkeypatch.setattr(catalogo_ia.claude_bridge,'rodar_job_claude',chamada)
+    asyncio.run(catalogo_ia.pesquisar(tmp_path))
+    assert chamadas==[10,2,2] and biblioteca.ler(tmp_path)['pesquisa']['status']=='feito'
+    async def nunca(*a,**k): raise AssertionError('não deveria pesquisar de novo')
+    monkeypatch.setattr(catalogo_ia.claude_bridge,'rodar_job_claude',nunca)
+    asyncio.run(catalogo_ia.pesquisar(tmp_path))  # tudo já pesquisado: não chama o Claude
+
+
+def test_erro_que_nao_e_queda_nao_repete(tmp_path,monkeypatch):
+    gravar_json(tmp_path/'_indice.json',{'itens':[{'arquivo':'a.mp3','assinatura':'1','tipo':'musica','nome':'a','pasta':'M','tags':[]}]})
+    n=[]
+    async def chamada(*a,**k): n.append(1); return SimpleNamespace(status='erro',resposta='TimeoutError: ')
+    monkeypatch.setattr(catalogo_ia.claude_bridge,'rodar_job_claude',chamada)
+    with pytest.raises(ValueError): asyncio.run(catalogo_ia.pesquisar(tmp_path))
+    assert len(n)==1

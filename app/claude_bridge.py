@@ -23,7 +23,7 @@ async def rodar_job_claude(
     projeto: Path, prompt: str, ferramentas: list[str],
     modo: str = "dontAsk", retomar: str | None = None,
     timeout: float = 180,
-    local: bool = False, on_message=None, chrome: bool = False,
+    local: bool = False, on_message=None, chrome: bool = False, web: bool = False,
 ) -> ResultadoJob:
     """Fase 0: ferramentas explicitamente permitidas, sem autorização genérica.
 
@@ -41,16 +41,22 @@ async def rodar_job_claude(
     pasta.mkdir(parents=True, exist_ok=True)
     log = pasta / f"{job_id}.jsonl"
     resultado = ResultadoJob(job_id, None, "erro", "SDK não retornou resultado final.", log)
+    stderr_linhas: list[str] = []  # últimas linhas do stderr do Claude Code, para diagnosticar quedas (ex.: exit 129)
+    def _stderr(linha: str) -> None:
+        stderr_linhas.append(linha.rstrip()[:500])
+        del stderr_linhas[:-40]
     options = ClaudeAgentOptions(
         cwd=projeto, cli_path=cli, setting_sources=["user", "project"],
-        tools=["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"] if local else ["ToolSearch", "Skill", "Read"], skills="all",
+        # web=True: pesquisa na internet pelo próprio Claude (WebSearch/WebFetch), sem navegador.
+        tools=["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"] if local else ["ToolSearch", "Skill", "Read"] + (["WebSearch", "WebFetch"] if web else []), skills="all",
         permission_mode="dontAsk", allowed_tools=ferramentas,
         disallowed_tools=["Agent", "WebFetch", "WebSearch"] if local else ["Bash", "Write", "Edit", "Agent"],
         strict_mcp_config=local,
         hooks={'PreToolUse': [HookMatcher(hooks=[criar_hook(projeto)], on_failure='block')]} if local else None,
         extra_args={"chrome": None} if chrome else {},
-        resume=retomar, max_turns=50 if local or chrome else 8,
+        resume=retomar, max_turns=80 if web else 50 if local or chrome else 8,
         max_buffer_size=32*1024*1024,
+        stderr=_stderr,
         env={"PYTHONIOENCODING": "utf-8"},
     )
     with log.open("x", encoding="utf-8") as stream:
@@ -79,6 +85,8 @@ async def rodar_job_claude(
         except Exception as exc:
             resultado.status = "erro"
             resultado.resposta = f"{type(exc).__name__}: {exc}"
+            if stderr_linhas:
+                resultado.resposta += " | stderr do Claude Code (últimas linhas): " + " / ".join(stderr_linhas[-15:])
             stream.write(json.dumps({"tipo": "erro", "mensagem": resultado.resposta}, ensure_ascii=False) + "\n")
     return resultado
 

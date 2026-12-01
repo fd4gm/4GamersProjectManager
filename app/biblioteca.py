@@ -16,7 +16,15 @@ def classificar(nome):
 
 
 def ler(root):
-    return midias.ler(Path(root)/'_indice.json', {'itens':[]})
+    data=midias.ler(Path(root)/'_indice.json', {'itens':[]})
+    for item in data['itens']:
+        if item.get('tipo') not in ('musica','sfx'):
+            meta=metadados(item['arquivo'])
+            item.update(generos=[],vibes=[],temas=meta['temas'],usos=meta['usos'])
+        if item.get('pesquisado_em'):
+            item['evidencia_licenca']='fontes_citadas' if item.get('fontes') else 'nao_identificada'
+            if item.get('origem_tags')=='pesquisa_web': item['origem_tags']='claude_com_fontes' if item.get('fontes') else 'claude_inferencia'
+    return data
 
 
 def metadados(rel):
@@ -34,8 +42,24 @@ def metadados(rel):
             'épico':['epic','epico'],'alegre':['happy','fun','upbeat','alegre'],'calmo':['calm','relax','chill'],
             'terror':['horror','scary','terror'],'humor':['comedy','funny','comedia']}
     vibes=[tag for tag,palavras in grupos.items() if any(p in texto for p in palavras)]
-    generos=[g for g in ('rock','jazz','lofi','ambient','cinematic','orchestral','hip hop','electronic','funk','pop','metal') if g in texto]
-    return {'nome':path.stem,'pasta':path.parent.as_posix(),'tipo':tipo,'tags':tags,'vibes':vibes,'generos':generos,'origem_tags':'nome_e_pasta'}
+    generos=[g for g in ('rock','jazz','lofi','ambient','cinematic','orchestral','hip hop','electronic','funk','pop','metal') if re.search(r'(?<![a-z])'+re.escape(g)+r'(?![a-z])',texto)]
+    temas=[];usos=[]
+    if tipo not in ('musica','sfx'):
+        generos=[];vibes=[]
+        temas_map={'Hardware':['hardware','gpu','cpu','rtx','pc','gamer','processador','placa','memoria','gabinete','metal liquido'],
+            'Pessoas':['rodrigo','marcos','fellipe','avatar','fotos','personagens'],
+            'Jogos':['gameplay','rockstar','gta','minecraft','jogo'],
+            'Tecnologia':['tech','tecnologia','windows','codigo','hacker','terminal'],
+            'Arquitetura':['arquitetura','architecture'],'Dinheiro':['dinheiro','dolares','money'],
+            'Marcas':['logo','logotipo','rockstar'],'Texturas':['texturas','textura','texture','hdri']}
+        usos_map={'Thumbnail':['parathumb','thumbs','thumb','thumbnail'],
+            'Recorte sem fundo':['semfundo','transparente'],'Referência':['referencias','referencia'],
+            'Fundo':['fundos','fundo','hdri','texturas'],'Elemento gráfico':['elementos','logo','logotipo'],
+            'Cena de apoio':['videos-lucas','cinematic','gameplay'],'Foto':['fotos','foto'],'Modelo 3D':['modelos','fbx','glb','obj']}
+        def detectar(mapa):
+            return [tag for tag,palavras in mapa.items() if any(re.search(r'(?<![a-z0-9])'+re.escape(w)+r'(?![a-z0-9])',texto) for w in palavras)]
+        temas=detectar(temas_map);usos=detectar(usos_map)
+    return {'temas':temas,'usos':usos,'nome':path.stem,'pasta':path.parent.as_posix(),'tipo':tipo,'tags':tags,'vibes':vibes,'generos':generos,'origem_tags':'nome_e_pasta'}
 
 
 async def indexar(root, log=lambda _:None):
@@ -58,7 +82,7 @@ async def indexar(root, log=lambda _:None):
         item={**metadados(rel),'arquivo':rel,'copyright':classificar(path.stem),'revisado':False,
               'assinatura':signature,'duracao':old.get('duracao') if igual else None,'fontes':[]}
         if igual:
-            for key in ('copyright','revisado','fontes','condicoes','pesquisado_em','pesquisa_assinatura'):
+            for key in ('copyright','revisado','fontes','condicoes','pesquisado_em','pesquisa_assinatura','evidencia_licenca'):
                 if key in old and (key!='copyright' or old.get('revisado') or old.get('pesquisado_em')): item[key]=old[key]
             if old.get('pesquisado_em'):
                 for key in ('tags','vibes','generos','origem_tags'):
