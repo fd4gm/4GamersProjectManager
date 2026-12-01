@@ -86,3 +86,15 @@ O lote 14 terminou com sucesso no JSONL `bd7f8593ec9a44d5b3ac9a82361e57ef.jsonl`
 
 ### Ajuste adicional — aba Tudo removida
 A Biblioteca abre em Músicas e mostra apenas categorias específicas. Limpar filtros preserva a categoria selecionada. A atualização do índice continua incremental para ffprobe/pesquisa: enumera toda a árvore e compara tamanho + mtime_ns; só mídia nova/alterada passa por ffprobe e só música/SFX sem pesquisa válida vão ao Claude. O JSON completo é regravado com os resultados reaproveitados; arquivos removidos saem do índice.
+
+## 01/12/2026 — Complemento: layout, thumbnails 3D e barra de tarefas
+
+Estas mudanças se somam às entradas anteriores, que continuam válidas.
+
+- Relatórios: formulário com alinhamento pela base, botões na altura do campo Mês e erro sem ocupar espaço quando vazio.
+- Agenda: células com mínimo de 112 px, margens e espaçamento dos horários reduzidos. Categorias compridas usam reticências, com horário/categoria/status completos no tooltip; todos os horários continuam disponíveis.
+- Botões e navegação lateral: feedback discreto de pressão (escala e brilho), respeitando preferência por movimento reduzido.
+- Biblioteca 3D: procura imagens ao lado do modelo, priorizando o mesmo nome e depois thumb/preview/thumbnail (jpg/png/webp/jpeg). Não abre GLB/FBX/OBJ, não usa WebGL, IA ou dependências novas. Imagens carregam sob demanda e falha retorna ao símbolo 3D. Descoberta limitada à raiz da Biblioteca; não precisa reindexar. Os dois modelos atuais já têm thumb.jpg e carregaram no navegador.
+- Janela Windows: define AppUserModelID próprio antes de criar o WebView, para evitar agrupamento/ícone do pythonw.exe. O ICO da logo já era gerado e passado ao pywebview; isso foi preservado. Vale para janelas novas; eventual atalho antigo fixado pode manter cache próprio. A aparência final na barra do Windows ainda requer observação na janela nova.
+
+Validação: 65 testes passaram, incluindo descoberta/prioridade de thumbnail e recusa de caminho externo; editor sem erros. Navegador confirmou os controles de Relatórios alinhados e as duas imagens 3D carregadas. Servidor reiniciado sem jobs ativos. Nenhuma nova pesquisa, mudança nas mídias ou credenciais.

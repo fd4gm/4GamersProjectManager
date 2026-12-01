@@ -2,7 +2,7 @@
 {% block content %}
 <section x-data="relatoriosPanel">
  <div class="page-heading"><div><span class="eyebrow">MÉTRICAS DO CANAL</span><h1>Relatórios mensais</h1><p>Dados direto das redes. O mLabs não oferece métricas por vídeo.</p></div></div>
- <div class="panel"><label>Mês <input type="month" x-model="mes"></label><button class="button primary" @click="gerar()" :disabled="ocupado">Gerar relatório</button><a class="button" href="/jobs" hx-boost="true">Ver logs na fila</a><p class="error" x-text="erro"></p></div>
+ <div class="panel report-controls"><label>Mês <input type="month" x-model="mes"></label><button class="button primary" @click="gerar()" :disabled="ocupado">Gerar relatório</button><a class="button" href="/jobs" hx-boost="true">Ver logs na fila</a><p class="error" x-show="erro" x-cloak x-text="erro"></p></div>
  <div class="report-grid"><template x-for="rede in ['youtube','instagram','tiktok']"><article class="panel">
   <h2 x-text="rede === 'youtube' ? 'YouTube' : rede === 'instagram' ? 'Instagram' : 'TikTok'"></h2>
   <p class="pill" x-text="statusLabel(dados.redes?.[rede]?.status || 'pendente')"></p>

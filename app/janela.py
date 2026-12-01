@@ -27,6 +27,9 @@ def abrir_reserva():
 
 
 def main():
+    # Identidade própria evita que o Explorer agrupe a janela como pythonw.exe.
+    import ctypes
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('4Gamers.ProjectManager')
     import webview
     from webview.platforms.winforms import _is_chromium
     data = Path(os.environ['LOCALAPPDATA']) / '4GamersPM'

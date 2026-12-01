@@ -21,10 +21,26 @@ def ler(root):
         if item.get('tipo') not in ('musica','sfx'):
             meta=metadados(item['arquivo'])
             item.update(generos=[],vibes=[],temas=meta['temas'],usos=meta['usos'])
+        if item.get('tipo') == '3d':
+            item['preview'] = thumbnail_modelo(root, item['arquivo'])
         if item.get('pesquisado_em'):
             item['evidencia_licenca']='fontes_citadas' if item.get('fontes') else 'nao_identificada'
             if item.get('origem_tags')=='pesquisa_web': item['origem_tags']='claude_com_fontes' if item.get('fontes') else 'claude_inferencia'
     return data
+
+
+def thumbnail_modelo(root, arquivo):
+    """Reaproveita somente imagens locais; nunca abre o modelo 3D."""
+    root = Path(root).resolve()
+    modelo = (root / arquivo).resolve()
+    if not modelo.is_relative_to(root):
+        return None
+    for nome in (modelo.stem, 'thumb', 'preview', 'thumbnail'):
+        for ext in ('.jpg', '.png', '.webp', '.jpeg'):
+            path = (modelo.parent / (nome + ext)).resolve()
+            if path.is_relative_to(root) and path.is_file():
+                return path.relative_to(root).as_posix()
+    return None
 
 
 def metadados(rel):
