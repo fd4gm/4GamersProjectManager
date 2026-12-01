@@ -21,6 +21,10 @@ def periodo(mes):
 
 def diagnostico(rede, erro):
     text = erro.lower()
+    # Antes de olhar "token": um erro de gravação no meio da renovação também cita o token,
+    # mas não é token vencido — não mandar refazer login à toa.
+    if 'permissionerror' in text or 'permission denied' in text or 'acesso negado' in text:
+        return 'O exportador não conseguiu gravar um arquivo (permissão negada). Confira se a pasta não está bloqueada pelo Nextcloud ou aberta em outro programa.'
     if any(x in text for x in ('token', 'oauth', 'invalid_grant', '190', 'unauthorized', 'credentials')):
         if rede == 'instagram':
             return 'Token previsto para expirar em 29/01/2027. Refazer no Graph API Explorer → Depurador → Estender e salvar em instagram/token.txt.'
