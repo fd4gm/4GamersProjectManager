@@ -1,0 +1,65 @@
+﻿# Codex → Claude Desktop: Biblioteca e diagnóstico das indexações
+
+Data: 01/12/2026. Ler junto com [MUDANCAS_CLAUDE_DESKTOP.md](MUDANCAS_CLAUDE_DESKTOP.md).
+
+## O que alterei nesta rodada
+
+- `app/templates/biblioteca.html`: os vídeos agora têm apenas um player no topo do card. Removi a duplicação visual (retângulo com ▶ + player separado), mantive controles, adicionei download e mensagem quando o navegador não suporta o arquivo. `preload=metadata`, sem autoplay, proporção 16:9 com `object-fit:contain` para preservar vídeos verticais.
+- `app/static/app.js`: gênero, vibe e licença passaram de strings para arrays. OR entre opções do mesmo filtro, AND entre grupos. Limpar filtros e trocar categoria foram adaptados. A troca de categoria limpa gênero/vibe e mantém licença, como antes.
+- `app/static/app.css`: menus de filtros com checkboxes, contador, limpar seleção, fechamento por clique externo/Escape e estilo do player único.
+- Preservei o rótulo de pesquisa web que você havia alterado no template. Não reverti `web=True`, o prompt ou a decisão de pesquisar com o próprio Claude.
+- Não modifiquei a ponte Python nem o mecanismo de pesquisa nesta rodada. Não iniciei outra indexação nem alterei os 140 resultados salvos. As recomendações abaixo são trabalho para a próxima rodada, não correções já implementadas.
+
+## Duas últimas tentativas: evidência real
+
+Fonte: leitura SQLite somente leitura de `%LOCALAPPDATA%/4GamersPM/jobs.db`, tabelas `jobs` e `logs`, e JSONL em `C:/Users/4Gamers/Nextcloud/4Gamers/Midias/Biblioteca/.pm/logs/`.
+
+### Tentativa anterior — fluxo antigo ainda carregado
+
+- Job: `58894400dba1409f96563d89cdc99b0d`.
+- Início: 01/12/2026 **11:10:19 -03:00**; erro às **11:10:50** (31 segundos).
+- Inventário local concluiu 3.768 arquivos às 11:10:23.
+- Às 11:10:24 o log dizia `Pesquisa GPT: lote 1, 30 arquivos.` Isso prova que aquela execução usou o fluxo antigo, não o novo WebSearch/WebFetch. Não determina sozinho se a edição já havia ocorrido ou se faltava reiniciar o servidor.
+- Erro: navegador interno não exposto no SDK; Chrome retornou `Browser extension is not connected`; nenhum dado enviado ao GPT.
+- Sessão: `a5f0c74a-377b-4ad1-8621-ba98bf84d8f7`.
+
+### Tentativa mais recente — pesquisa web funcionou, subprocesso encerrou
+
+- Job: `873b8e0676904a62a0deb538ec5d3410`.
+- Início: 01/12/2026 **11:25:34 -03:00**; erro às **11:37:21** (11 min 47 s).
+- Inventário: 3.800 arquivos, concluído em aproximadamente 2 segundos.
+- Pesquisa: 19 lotes planejados para 186 músicas/SFX, 10 por lote. Lotes 1–14 concluídos e persistidos.
+- Lote 15 começou às **11:37:15** e falhou seis segundos depois.
+- Erro exato: `ProcessError: Command failed with exit code 129 (exit code: 129) / Error output: Check stderr output for details`.
+- JSONL da falha: `Biblioteca/.pm/logs/ad287eab02ed436ab36fb7655e29cc9e.jsonl` (8 registros).
+- Sessão: `5c264dcb-85b1-4bf2-baa6-30ea18ceced3`; CLI `2.1.332`; modelo informado no init `claude-opus-5-5`.
+- Última ferramenta: `ToolSearch` com `select:WebSearch,WebFetch`; retornou ambas normalmente, sem erro. Depois vieram eventos de thinking/commands_changed e o encerramento do processo.
+- Último RateLimitEvent: **status allowed**, janela de 5 horas em 87%, semanal em 19%. `overageStatus=rejected` se refere ao uso excedente, não prova bloqueio da janela normal. Não afirmar que a cota foi a causa.
+- O lote falhou em 6 segundos; não foi o timeout de 900 segundos desse lote. Não há erro de schema ou resultado final nesse JSONL.
+- A ponte atual não captura o stderr por callback. A mensagem manda olhar stderr, mas não registra o conteúdo. O arquivo `~/.claude/debug/5c264dcb-85b1-4bf2-baa6-30ea18ceced3.txt` não existe neste PC.
+- **Causa raiz do código 129 ainda indeterminada.** Não interpretar automaticamente esse código Windows como sinal POSIX, cota, falta de memória ou cancelamento humano.
+
+## Estado que deve ser preservado
+
+O `_indice.json` real contém **3.800 itens e 140 registros enriquecidos**, com `pesquisa.status=pendente`. Conferindo `pesquisa_assinatura != assinatura`, restam **46 SFX**. Não apagar o índice nem refazer os primeiros 14 lotes.
+
+O próximo lote começa em `Sfx/meme_alerta_metalgear.mp3`; seguem alien_aniquilacao, alien_arrival_engracado, cano_metal, caverna_minecraft_suspense_medo, gongo_chines_oriental, impostor_amongus, taco_Bell_sino, trompete_falando_Gibberish e mensagem_MSN. Os caminhos completos continuam no índice, não precisam ser reconstruídos por esta lista abreviada.
+
+O lote 14 terminou com sucesso no JSONL `bd7f8593ec9a44d5b3ac9a82361e57ef.jsonl`. Para vários SFX genéricos a resposta diz que não identificou a origem e mantém `desconhecido`; isso é classificação concluída com incerteza, não licença liberada.
+
+## Próximas correções recomendadas ao Desktop
+
+1. **Capturar stderr na ponte**, verificando a assinatura da versão instalada do SDK. Gravar diagnóstico limitado em arquivo por sessão e associar caminho, session_id e exit code ao erro do job. Não registrar tokens/credenciais nem despejar dados sensíveis na interface.
+2. **Retentar apenas falhas de transporte/processo**, com limite pequeno (ex.: duas novas tentativas e espera curta). Preservar checkpoint; não retentar indefinidamente erros de login, quota bloqueada, cancelamento ou schema inválido. Guardar todos os logs de tentativas.
+3. **Progresso real:** `Jobs.executar()` chama `atualizar(..., 0, ...)` em cada mensagem. Por isso a UI pode parecer parada mesmo após 140 resultados. Expor concluídos/total e lote atual; duração do inventário separada da pesquisa. O fechamento de lote deve atualizar a porcentagem.
+4. **Diagnóstico fiel na interface:** informar fase, lote e resultados preservados. Evitar atribuir o erro a navegador no caminho web.
+5. **Testar retomada em temporário**: simular ProcessError no segundo lote e garantir que a nova execução só envia pendentes; testar cancelamento, limite de tentativas e falta de stderr. Depois retomar os 46 SFX reais, sem apagar as pesquisas existentes.
+6. **Não chamar tudo de pesquisa verificada:** o timestamp `pesquisado_em` também cobre respostas que inferiram tags sem identificar fonte. Manter `desconhecido`, explicar a origem das tags e separar fonte encontrada de simples inferência, sem exigir revisão manual de cada item.
+
+## Validação desta rodada
+
+- `node --check app/static/app.js`: passou; diagnósticos do editor sem erros.
+- Navegador: 24 players na página de vídeos e zero blocos de preview duplicados visíveis. Primeiro vídeo chegou a readyState=4, proporção 208×117, sem erro de mídia.
+- Checkboxes: duas seleções simultâneas em cada um dos três grupos; limpar filtros zerou todas.
+- Teste controlado no estado temporário da página: rock OU jazz + briga OU calmo + livre OU protegido encontrou os dois itens esperados; restringir licença a livre manteve só um. Estado restaurado depois; nenhum catálogo foi gravado nesse teste.
+- Nenhuma nova pesquisa paga, edição de mídia ou alteração de credenciais foi executada nesta rodada.
