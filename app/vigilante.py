@@ -32,7 +32,9 @@ class Catalogo:
             if f.get('tipo') not in ('rss','json'): raise ValueError('Fonte deve ser RSS ou JSON.')
             if not str(f.get('url','')).startswith('https://'): raise ValueError('Use uma URL HTTPS.')
             dias(float(f.get('nota',5)))
-        with self.lock: gravar_json(self.root/'fontes.json',{'ativo':bool(value.get('ativo')),'fontes':fontes})
+        limite=int(value.get('pecas_por_coleta',0))
+        if not 0<=limite<=10:raise ValueError('Limite de produção entre 0 e 10 por coleta.')
+        with self.lock: gravar_json(self.root/'fontes.json',{'ativo':bool(value.get('ativo')),'fontes':fontes,'pecas_por_coleta':limite,'nota_minima':float(value.get('nota_minima',6))})
         return self.config()
     def itens(self):
         with self.lock:

@@ -16,6 +16,14 @@ def registrar(app,config,jobs,templates,contexto):
     async def coleta(payload,log):
         result=await asyncio.to_thread(catalogo().coletar,log)
         log(f"Coleta finalizada: {result['processados']} registros processados.")
+        cfg=catalogo().config();limite=cfg.get('pecas_por_coleta',0)
+        usados=root()/'pautas_produzidas.json'
+        historico=json.loads(usados.read_text()) if usados.exists() else {}
+        for item in sorted(catalogo().itens(),key=lambda i:i['nota'],reverse=True):
+            if not limite:break
+            if item['nota']<cfg.get('nota_minima',6) or item['id'] in historico:continue
+            job=jobs.criar('artifice_pauta',{'id':item['id']},'Artífice · Produção automática')
+            historico[item['id']]=job['id'];gravar_json(usados,historico);limite-=1
     async def criar(payload,log):
         result=await asyncio.to_thread(gerar,root()/'Artifice',payload)
         log('Peças exportadas: '+result['id'])
@@ -26,6 +34,7 @@ def registrar(app,config,jobs,templates,contexto):
         if not item:raise ValueError('Pauta ausente ou expirada.')
         result=await criar_pauta(root()/'Artifice',item,log)
         log('Peças criadas: '+result['id'])
+        entregar(result['id'])
     jobs.handlers['artifice_pauta']=pauta
     @app.post('/api/central/pauta/{ident}')
     def criar_da_pauta(ident:str):
