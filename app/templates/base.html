@@ -27,11 +27,11 @@
 <script defer src="/static/vendor/htmx-2.0.8.min.js"></script><script defer src="/static/app.js"></script><script defer src="/static/vendor/alpine-3.14.9.min.js"></script>
 </head><body x-data="shell">
 <a class="skip" href="#conteudo">Pular para conteúdo</a>
-<aside class="sidebar">
+<nav class="manager-rail" aria-label="Gerentes"><a href="/" title="Painel inicial"><img src="/assets/gerentes/Icone-4_4Gamers.svg" alt="Painel inicial"></a><a href="/vigilante" title="O Vigilante"><img src="/assets/gerentes/vigilante.svg" alt="O Vigilante"></a><a href="/projetos" title="O Tecelão"><img src="/assets/gerentes/video-editor.svg" alt="O Tecelão"></a><a href="/artifice" title="O Artífice"><img src="/assets/gerentes/design.svg" alt="O Artífice"></a><a href="/agenda" title="O Despachante"><img src="/assets/gerentes/calendar.svg" alt="O Despachante"></a><a class="rail-config" href="/configuracoes" title="Configurações"><img src="/assets/gerentes/configs.svg" alt="Configurações"></a></nav><aside class="sidebar">
  <a class="brand" href="/" hx-boost="true" aria-label="4Gamers Project Manager"><img src="/assets/logo-4gamers.png" alt="4Gamers"><span>Project Manager<small>ESTÚDIO 4GAMERS</small></span></a>
  <div class="nav-caption">SEU ESPAÇO DE PRODUÇÃO</div>
  <nav aria-label="Navegação principal" hx-boost="true">
-  <a href="/" class="nav-link {{ 'active' if page == 'painel' }}" {% if page == 'painel' %}aria-current="page"{% endif %}>{{ icon('grid') }} Projetos <span class="nav-dot"></span></a>
+  <a href="/projetos" class="nav-link {{ 'active' if page == 'painel' }}" {% if page == 'painel' %}aria-current="page"{% endif %}>{{ icon('grid') }} Projetos <span class="nav-dot"></span></a>
   <a href="/agenda" class="nav-link {{ 'active' if page == 'agenda' }}">{{ icon('clock') }} Agenda</a>
   <a href="/relatorios" class="nav-link {{ 'active' if page == 'relatorios' }}">{{ icon('list') }} Relatórios</a>
   <a href="/biblioteca" class="nav-link {{ 'active' if page == 'biblioteca' }}">{{ icon('folder') }} Biblioteca</a>

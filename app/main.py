@@ -93,9 +93,48 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def health():
         return {"app": "4GamersPM", "versao": "0.9.0-teste", "fase": 9, "workspace": str(ROOT)}
 
-    @app.get("/")
+    @app.get("/projetos")
     def painel(request: Request):
         return templates.TemplateResponse(request=request, name="painel.html", context=contexto(request, "painel"))
+
+    @app.get('/')
+    def central(request: Request):
+        recentes=jobs.listar()
+        c=contexto(request,'central')
+        c.update(ativos=sum(j['status'] in ('rodando','pendente') for j in recentes),erros=sum(j['status']=='erro' for j in recentes),gerentes=[
+            ('vigilante','O Vigilante','vigilante','Fontes, tendências e referências.','/vigilante','Conexões pendentes'),
+            ('tecelao','O Tecelão','video-editor','Mídias, cortes, motion e finalização.','/projetos','Edição disponível'),
+            ('artifice','O Artífice','design','Posts, carrosséis e peças estáticas.','/artifice','Motor pendente'),
+            ('despachante','O Despachante','calendar','Calendário e distribuição de conteúdo.','/agenda','Agenda disponível')])
+        return templates.TemplateResponse(request=request,name='central.html',context=c)
+
+    @app.get('/vigilante')
+    @app.get('/artifice')
+    def gerente_page(request: Request):
+        vigilante=request.url.path=='/vigilante'
+        c=contexto(request,'vigilante' if vigilante else 'artifice')
+        c.update(gerente='O Vigilante' if vigilante else 'O Artífice',titulo='Inteligência editorial' if vigilante else 'Criação visual',descricao='Pesquisa e catálogo de informações para produção.' if vigilante else 'Produção de imagens e carrosséis a partir de pautas.',pendencia='Configurar fontes e implementar coleta diária, classificação e expiração do catálogo.' if vigilante else 'Implementar composição de peças, exportação PSD e entrega ao Despachante.')
+        return templates.TemplateResponse(request=request,name='gerente.html',context=c)
+
+    @app.get('/projeto/{nome}/conversa')
+    def conversa_page(nome: str,request: Request):
+        c=contexto(request,'projeto');c['nome']=nome
+        return templates.TemplateResponse(request=request,name='conversa.html',context=c)
+
+    @app.get('/api/jobs/{job_id}/mensagens')
+    def mensagens_job(job_id:str):
+        job=jobs.obter(job_id);p=json.loads(job['payload']);mensagens=[]
+        extra=p.get('extra',{})
+        texto=extra.get('resposta_usuario') or extra.get('informacoes_adicionais') or p.get('informacoes_adicionais')
+        if texto:mensagens.append({'autor':'Você','texto':texto})
+        for line in jobs.logs(job_id):
+            try:m=json.loads(line['mensagem'])
+            except (ValueError,TypeError):continue
+            if isinstance(m,dict) and m.get('tipo')=='AssistantMessage' and isinstance(m.get('conteudo'),list):
+                for bloco in m['conteudo']:
+                    if bloco.get('text'):mensagens.append({'autor':'Claude','texto':bloco['text']})
+        for o in job['orientacoes']:mensagens.append({'autor':'Você · '+o['status'],'texto':o['texto']})
+        return mensagens
 
     @app.get("/configuracoes")
     def configuracoes(request: Request):
@@ -129,7 +168,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         from app.biblioteca import arquivo_midia
         return FileResponse(arquivo_midia(config.ler().biblioteca,arquivo))
 
-    @app.get('/api/notificacoes')
+    @app.get('/api/midias/avisos')
     def notificacoes():
         from app import midias
         root=Path(config.ler().projetos)

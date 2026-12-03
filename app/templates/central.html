@@ -1,0 +1,10 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-heading"><div><span class="eyebrow">CENTRAL DE PRODUÇÃO</span><h1>Quatro gerentes. Um estúdio.</h1><p>Pesquisa, criação, edição e distribuição em um só lugar.</p></div></section>
+<div class="manager-grid">
+{% for slug,nome,icone,descricao,link,status in gerentes %}
+<a class="panel manager-card" href="{{ link }}"><img src="/assets/gerentes/{{ icone }}.svg" alt=""><span class="pill">{{ status }}</span><h2>{{ nome }}</h2><p>{{ descricao }}</p><span>Abrir {{ nome }} →</span></a>
+{% endfor %}
+</div>
+<section class="panel" style="padding:24px;margin-top:24px"><h2>Atividade do estúdio</h2><p>{{ ativos }} tarefas em execução ou na fila · {{ erros }} falhas nas últimas execuções</p><a class="button" href="/jobs">Acompanhar execuções</a><a class="button" href="/projetos">Abrir projetos</a></section>
+{% endblock %}

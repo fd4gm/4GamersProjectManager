@@ -178,3 +178,12 @@ Deixei no navegador aberto um rascunho com a correção dos lados, áudio princi
 
 ### Validação
 83 testes passaram: entrega uma vez no mesmo job, bloqueio de permissão, limpeza em falha/fim/reinício, integração simulada com hooks do SDK, cursor de notificações e confirmação sem falsa conclusão. JavaScript validado; editor sem erros. Navegador confirmou resumo do resultado real, botão Avisos e ausência de overflow horizontal. Teste com janela WebView2 oculta e carregada retornou True na API nativa de notificação; a exibição final do aviso depende das configurações do Windows. Não foi iniciada sessão Claude paga para testar os hooks.
+
+## 03/12/2026 — Primeira estrutura dos quatro gerentes (parcial)
+- Duas barras persistentes, com SVGs fornecidos pelo usuário copiados para assets/gerentes; símbolo 4 leva à central. Projetos agora em /projetos.
+- Central com quatro destinos e contagem real dos últimos 100 jobs. Vigilante e Artífice estão explicitamente identificados como integração pendente; não executam coleta ou geração.
+- Conversa no extremo direito da navegação do projeto: histórico textual por execução, escolha da sessão e envio pela orientação ativa/retomada existentes. Ainda não unifica todas as etapas em uma única sessão. Histórico limitado aos últimos 100 jobs, conforme API existente.
+- Corrigida colisão entre rotas de notificações: avisos de mídia em /api/midias/avisos, eventos de jobs em /api/notificacoes.
+- 83 testes existentes passaram e JavaScript validado. Não foi validada a automação de ponta a ponta nem gerado executável/release.
+
+Pendências para a nova visão: navegação contextual completa por gerente; catálogo compartilhado com deduplicação, nota e retenção (<=3:1 dia, <=5:4 dias, <=8:7 dias, >8:14 dias); fontes RSS/APIs e conectores sociais configuráveis; agendamento diário e recuperação de falhas; inbox estável por 120 segundos; identificação e renomeação autônomas com desfazer; decisões editoriais verificáveis para longos/curtos/anúncios e combinações de hooks; PSDs reais e metadados; entrega idempotente ao Despachante. Não prometer transcrição/diarização sem erro. Nenhum processamento de mídia real foi iniciado nesta rodada.

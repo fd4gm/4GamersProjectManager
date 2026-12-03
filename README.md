@@ -175,3 +175,6 @@ Validado: 49 testes, incluindo estabilidade e alteração durante cópia, exclus
 
 ### Biblioteca e logs — revisão de 01/12/2026 (tarde)
 Controles de visualização iguais aos Projetos: diminuir/aumentar cards e alternar lista. Cards pequenos sem tags; preferência por PC. Imagens/vídeos/modelos filtrados por Tema/Uso inferidos do nome/pasta, sem gêneros musicais indevidos. Áudios mantêm Gênero/Vibe. Fila com Copiar log completo e texto selecionável, diagnóstico visível e progresso por checkpoint que não zera durante mensagens do SDK. Integra correções do Desktop de pesquisa web, stderr e novas tentativas limitadas. Catálogo de 3.800 itens preservado, com 140 áudios classificados; 46 ainda pendentes de retomada real. 63 testes passaram; verificações de interface realizadas. Detalhes em RETORNO_CODEX_PARA_CLAUDE.md.
+
+### Central de produção (prévia, 03/12/2026)
+A página inicial reúne os quatro gerentes em duas barras laterais. Projetos em `/projetos`; conversa por sessão acessível no projeto. Vigilante e Artífice ainda são destinos sem motor implementado. A edição e a agenda preservam o fluxo existente. A produção integralmente autônoma e o executável distribuível ainda não estão prontos.
