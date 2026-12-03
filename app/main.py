@@ -46,9 +46,13 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     async def lifespan(app):
         await jobs.iniciar()
         await monitor.iniciar()
+        central_task=asyncio.create_task(rotina_central())
         try:
             yield
         finally:
+            central_task.cancel()
+            try: await central_task
+            except asyncio.CancelledError: pass
             await monitor.parar()
             await jobs.parar()
 
@@ -89,6 +93,9 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def contexto(request, page):
         return {"request": request, "page": page, "formatos": formatos.mapa(pasta_projetos()), "hoje": date.today().isoformat()}
 
+    from app.gerentes import registrar as registrar_gerentes
+    rotina_central=registrar_gerentes(app,config,jobs,templates,contexto)
+
     @app.get("/api/health")
     def health():
         return {"app": "4GamersPM", "versao": "0.9.0-teste", "fase": 9, "workspace": str(ROOT)}
@@ -102,12 +109,15 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         recentes=jobs.listar()
         c=contexto(request,'central')
         c.update(ativos=sum(j['status'] in ('rodando','pendente') for j in recentes),erros=sum(j['status']=='erro' for j in recentes),gerentes=[
-            ('vigilante','O Vigilante','vigilante','Fontes, tendências e referências.','/vigilante','Conexões pendentes'),
+            ('vigilante','O Vigilante','vigilante','Fontes, tendências e referências.','/vigilante','RSS e catálogo disponíveis'),
             ('tecelao','O Tecelão','video-editor','Mídias, cortes, motion e finalização.','/projetos','Edição disponível'),
-            ('artifice','O Artífice','design','Posts, carrosséis e peças estáticas.','/artifice','Motor pendente'),
-            ('despachante','O Despachante','calendar','Calendário e distribuição de conteúdo.','/agenda','Agenda disponível')])
+            ('artifice','O Artífice','design','Posts, carrosséis e peças estáticas.','/artifice','PNG e PSD disponíveis'),
+            ('despachante','O Despachante','calendar','Calendário e distribuição de conteúdo.','/despachante','Entregas e agenda')])
         return templates.TemplateResponse(request=request,name='central.html',context=c)
 
+    @app.get('/despachante')
+    def despachante_page(request:Request):
+        return templates.TemplateResponse(request=request,name='despachante.html',context=contexto(request,'despachante'))
     @app.get('/vigilante')
     @app.get('/artifice')
     def gerente_page(request: Request):
@@ -371,6 +381,15 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         if str(path)!=payload['caminho']:raise ValueError('A pasta de projetos mudou.')
         await executar(path,config.ler(),log,jobs.handlers['publicacao'],payload.get('um_passo',False))
     jobs.handlers['pipeline']=pipeline_job
+    async def tecelao_job(payload,log):
+        from app.tecelao import executar
+        path=projetos.resolver(projetos.raiz_projetos(config.ler().projetos),payload['nome'])
+        await executar(path,config.ler(),log,jobs.handlers['publicacao'])
+    jobs.handlers['tecelao']=tecelao_job
+    @app.post('/api/projeto/{nome}/tecelao')
+    def tecelao_start(nome:str):
+        projetos.resolver(projetos.raiz_projetos(config.ler().projetos),nome)
+        return jobs.criar('tecelao',{'nome':nome},'Tecelão · '+nome)
 
     @app.post('/api/projeto/{nome}/pipeline')
     def pipeline_start(nome:str,value:dict):

@@ -26,14 +26,17 @@ class Monitor:
         old=self.pendentes.get(str(p))
         if not old or old['assinatura']!=signature:self.pendentes[str(p)]={'assinatura':signature,'desde':time.monotonic() if now is None else now,'nome':rel.parts[0]}
     def prontos(self,now=None):
-        now=time.monotonic() if now is None else now;nomes=set()
-        for path,item in list(self.pendentes.items()):
-            p=Path(path)
-            if not p.is_file():self.pendentes.pop(path,None);continue
-            self.observar(path,now)
-            if now-self.pendentes[path]['desde']>=30:
-                nomes.add(item['nome']);self.pendentes.pop(path,None)
-        return nomes
+        now=time.monotonic() if now is None else now
+        for path in list(self.pendentes):
+            if not Path(path).is_file():self.pendentes.pop(path,None)
+            else:self.observar(path,now)
+        grupos={i['nome'] for i in self.pendentes.values()}
+        automatico=midias.ler(self.root/'_central/automacao.json',{}).get('ativo',False) if self.root else False
+        espera=120 if automatico else 30
+        prontos={nome for nome in grupos if all(now-i['desde']>=espera for i in self.pendentes.values() if i['nome']==nome)}
+        for path in list(self.pendentes):
+            if self.pendentes[path]['nome'] in prontos:self.pendentes.pop(path)
+        return prontos
     async def inventario(self,payload,log):
         root=Path(self.config.ler().projetos).resolve()
         if str(root)!=payload['raiz']:raise ValueError('Pasta de projetos mudou.')
@@ -58,7 +61,9 @@ class Monitor:
                                 if not event.is_directory:
                                     monitor.loop.call_soon_threadsafe(monitor.observar,getattr(event,'dest_path','') or event.src_path)
                         self.observer=PollingObserver(timeout=2);self.observer.schedule(Eventos(),str(root),recursive=True);self.observer.start()
-                for nome in self.prontos():self.jobs.criar('inventario',{'nome':nome,'raiz':str(root)},'Mídia nova · '+nome)
+                for nome in self.prontos():
+                    automatico=midias.ler(root/'_central/automacao.json',{}).get('ativo',False)
+                    self.jobs.criar('tecelao' if automatico else 'inventario',{'nome':nome,'raiz':str(root)},'Mídia nova · '+nome)
             except (OSError,ValueError) as exc:
                 # Uma pasta Nextcloud temporariamente indisponível não derruba o servidor.
                 self.erro=str(exc)

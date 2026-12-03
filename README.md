@@ -178,3 +178,10 @@ Controles de visualização iguais aos Projetos: diminuir/aumentar cards e alter
 
 ### Central de produção (prévia, 03/12/2026)
 A página inicial reúne os quatro gerentes em duas barras laterais. Projetos em `/projetos`; conversa por sessão acessível no projeto. Vigilante e Artífice ainda são destinos sem motor implementado. A edição e a agenda preservam o fluxo existente. A produção integralmente autônoma e o executável distribuível ainda não estão prontos.
+
+### Prévia executável dos gerentes — 03/12/2026
+- Vigilante: fontes RSS/Atom e APIs JSON configuráveis; coleta diária enquanto o servidor estiver ativo; catálogo em `<Projetos>/_central/Vigilante`, deduplicação por URL e expiração 1/4/7/14 dias. A nota vem da configuração da fonte, não de uma classificação automática de importância. Instagram, TikTok e Trends ainda precisam de conectores.
+- Artífice: composição de 1 a 10 slides, PNG 1080×1350 e PSD RGB composto (sem camadas de texto); briefing JSON preserva texto, legenda e fontes. Ação Criar com IA usa Claude para preparar a pauta do catálogo. Ainda não há geração autônoma diária de peças nem todos os layouts editoriais propostos.
+- Tecelão: organização reversível e processamento do projeto com identificação de formato; aprovação automática de formato só acima de confiança 0,85. Monitor opcional espera 120 segundos de estabilidade de todos os arquivos em Midia. Identidades desconhecidas ficam genéricas. Fluxo ainda pode parar nas confirmações do pipeline existente. Não há inbox global com criação/nomeação automática de projetos ou montagem combinatória de anúncios implementada.
+- Despachante: recebimento idempotente das peças; publicação externa aguarda conexão e implementação do envio real. A agenda de vídeos existente continua disponível. Nenhum post foi enviado.
+- Executável: `scripts/build-release.ps1` compila launcher Windows com os fontes embutidos. Extrai em LocalAppData e chama o instalador existente; requer Python 3.12, internet na primeira instalação e ferramentas de mídia/Claude configuradas. Não é um pacote offline com Python/GPU embutidos. Teste de extração aprovado; 94 testes passaram.
