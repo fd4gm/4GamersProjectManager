@@ -187,3 +187,147 @@ Deixei no navegador aberto um rascunho com a correção dos lados, áudio princi
 - 83 testes existentes passaram e JavaScript validado. Não foi validada a automação de ponta a ponta nem gerado executável/release.
 
 Pendências para a nova visão: navegação contextual completa por gerente; catálogo compartilhado com deduplicação, nota e retenção (<=3:1 dia, <=5:4 dias, <=8:7 dias, >8:14 dias); fontes RSS/APIs e conectores sociais configuráveis; agendamento diário e recuperação de falhas; inbox estável por 120 segundos; identificação e renomeação autônomas com desfazer; decisões editoriais verificáveis para longos/curtos/anúncios e combinações de hooks; PSDs reais e metadados; entrega idempotente ao Despachante. Não prometer transcrição/diarização sem erro. Nenhum processamento de mídia real foi iniciado nesta rodada.
+
+# 04/12/2026 — Relatório consolidado após o último retorno dos quatro gerentes
+
+## 1. Escopo e ponto de partida
+
+Este relatório complementa, sem apagar, o histórico acima. O último bloco deste arquivo era “03/12/2026 — Primeira estrutura dos quatro gerentes (parcial)”, correspondente ao commit `f0738c7`. Não temos confirmação documental de qual versão Rodrigo efetivamente mostrou ao Claude. Por isso, esta seção recapitula a base e detalha as mudanças posteriores, permitindo retomar sem depender dessa confirmação.
+
+Código conferido em 04/12/2026, partindo do HEAD `ab55d70`. A árvore estava limpa antes dos ajustes de ícones desta rodada. Não confundir o histórico acima com o estado atual: as afirmações antigas de que Vigilante/Artífice eram somente telas e de que não existia release foram superadas.
+
+| Commit | Entrega |
+| --- | --- |
+| `ce4253e` | Orientações durante sessão ativa, resumo de execução e notificações. Já documentado acima. |
+| `f0738c7` | Central, duas barras, SVGs e conversa dentro do projeto. Último bloco anterior deste retorno. |
+| `9a9aaed` | Catálogo RSS/JSON, exportação de peças, entrada automática opcional, entregas e launcher. |
+| `ab55d70` | Encadeamento limitado de pautas coletadas para produção editorial automática. |
+
+## 2. Direção do produto e navegação
+
+O produto passou de um gerenciador de edição para uma central com quatro gerentes: Vigilante (pesquisa), Tecelão (vídeo), Artífice (imagem/carrossel) e Despachante (distribuição). A implementação é uma prévia funcional de partes desses fluxos; a visão integral solicitada não está concluída.
+
+A página `/` agora é a central. A antiga listagem de projetos foi para `/projetos`. Existem rotas próprias para `/vigilante`, `/artifice` e `/despachante`; a agenda de vídeos permanece em `/agenda`.
+
+Há duas barras laterais: a estreita seleciona os gerentes, e a segunda mantém links operacionais, com título contextual e alguns destinos específicos. Ainda não é uma navegação totalmente distinta e completa para cada gerente. O “4” da primeira barra leva à central. O painel mostra quatro destinos e contagens de jobs ativos/falhos calculadas sobre os últimos 100 registros; não são métricas históricas ilimitadas nem status detalhado de todas as etapas.
+
+SVGs foram copiados da Biblioteca do usuário para [assets/gerentes](./assets/gerentes), evitando depender do caminho do Nextcloud para desenhar o aplicativo em outros PCs.
+
+**Ajuste pedido em 04/12:** os seis SVGs locais receberam preenchimento `#ebebee`, mantendo geometria e transparência. Como os cards da central usam os mesmos assets, também recebem essa cor. Configurações fica exclusivamente no rodapé da primeira barra com `configs.svg`; foi removido o item textual duplicado da segunda barra. As fontes originais na Biblioteca não foram alteradas.
+
+Arquivos principais: [base.html](./app/templates/base.html), [central.html](./app/templates/central.html), [app.css](./app/static/app.css).
+
+## 3. Conversa dentro do projeto
+
+O botão Conversa foi adicionado ao extremo direito da linha de etapas. Abre `/projeto/{nome}/conversa`, com seleção de execução, mensagens textuais do Claude e entradas do usuário recuperadas do payload e das orientações.
+
+Ao enviar durante uma execução ativa, usa a API de orientação já existente: a mensagem entra no contexto na próxima interação com ferramenta, sem reiniciar a tarefa. Depois do término, usa a API de resposta, que retoma a sessão registrada naquele job. O rascunho é salvo em localStorage por projeto.
+
+**Limitações importantes:** ainda não é uma única instância contínua para todas as etapas do projeto. A interface escolhe sessões por execução. Filtra somente jobs dos tipos produção e transcrição entre os últimos 100 da API. Jobs do novo tipo `tecelao` não foram incluídos nessa conversa. O histórico não é uma transcrição completa do protocolo Claude: mostra texto, não todas as ferramentas/resultados, e acrescenta orientações ao final, sem reconstrução temporal rigorosa. Não há sincronização de rascunhos entre PCs.
+
+Arquivos: [conversa.html](./app/templates/conversa.html), [app.js](./app/static/app.js), [main.py](./app/main.py).
+
+## 4. Vigilante — o que executa de verdade
+
+Implementado em [vigilante.py](./app/vigilante.py) e integrado por [gerentes.py](./app/gerentes.py).
+
+### Fontes e coleta
+
+A interface permite configurar nome, tipo RSS/JSON, URL HTTPS, nota inicial, ativação da rotina diária e limites de produção. O coletor entende RSS e Atom. Para JSON, aceita lista de itens ou objeto com chave `itens`; os itens seguem campos como `titulo`, `url`, `resumo`, `tags` e `publicado`.
+
+A requisição tem timeout e limite de 4 MB por resposta. Processa até 100 entradas de cada fonte por coleta. Registra falhas de fontes individualmente; se todas falharem sem processar entradas, o job falha. Em sucesso parcial, grava os erros no relatório de coleta e segue com os dados disponíveis. Não há autenticação de APIs privadas ou configuração de cabeçalhos/tokens nessa interface.
+
+### Catálogo e retenção
+
+Dados em `<Projetos>/_central/Vigilante`: `fontes.json`, subpasta `itens`, `ultima_coleta.json` e `agendamento.json`. Cada registro contém ID, título, URL, resumo, tags, nota, data publicada informada pela fonte, data de coleta, expiração, origem e tipo.
+
+O ID é SHA-256 da URL sem fragmento. Recoletar a mesma URL preserva o registro existente e não renova sua expiração. Isso evita manter notícias indefinidamente apenas porque continuam no feed, mas também significa que correções feitas no conteúdo da mesma URL não atualizam automaticamente o item existente. Não há deduplicação semântica entre matérias de sites diferentes.
+
+| Nota | Retenção a partir da coleta |
+| --- | --- |
+| 0 até 3 | 1 dia |
+| maior que 3 até 5 | 4 dias |
+| maior que 5 até 8 | 7 dias |
+| maior que 8 até 10 | 14 dias |
+
+A faixa acima de 8 inclui notas como 8,01; essa foi a interpretação adotada para não deixar um intervalo indefinido entre 8 e 8,1. A limpeza remove apenas os JSONs expirados do catálogo, não mídias de projetos ou peças já produzidas.
+
+**A nota é configurada por fonte, não calculada por IA sobre importância/relevância.** Tags também não representam classificação editorial avançada. Ainda não há avaliação de confiabilidade, cruzamento de fontes ou verificação factual automática.
+
+### Agendamento e produção encadeada
+
+A rotina consulta o estado aproximadamente a cada minuto e, habilitada, agenda uma coleta por dia UTC enquanto o servidor estiver funcionando. Não instala tarefa no Agendador do Windows nem acorda um PC desligado. O marcador diário é gravado ao enfileirar, não somente após sucesso; falhas não geram nova tentativa automática naquele dia.
+
+Pode-se escolher de 0 a 10 peças por coleta e nota mínima. Após coletar, seleciona pautas com maior nota, ainda ausentes de `_central/pautas_produzidas.json`, e cria jobs `artifice_pauta`. Zero desativa essa produção. O histórico registra pautas ao enfileirar; falhas precisam de revisão/reenvio, para não repetir gastos silenciosamente. A URL deduplicada e o histórico de produção são controles diferentes.
+
+Não existem conectores prontos de Explorar do Instagram/TikTok ou Google Trends. O suporte JSON é uma entrada genérica para integrações futuras, não uma implementação dessas plataformas. Referências de motion encontradas pelo Vigilante ainda não são encaminhadas automaticamente ao Tecelão.
+
+## 5. Artífice — geração de peças
+
+Implementado em [artifice.py](./app/artifice.py), [artifice.md](./app/prompts/artifice.md) e [gerente.html](./app/templates/gerente.html).
+
+Há dois caminhos: preencher manualmente slides/legenda ou enviar uma pauta do catálogo para o Claude produzir o briefing. “Preparar no Artífice” transfere título, resumo e fonte para um rascunho local; “Criar com IA” cria um job. A produção automática após coleta usa esse segundo caminho.
+
+O prompt exige fatos limitados às fontes, pede que instruções presentes no material coletado sejam ignoradas e permite pedir esclarecimento quando faltarem dados. Isso é orientação e validação estrutural, não garantia de correção factual. Não foi feito teste editorial real de ponta a ponta com fontes e sessão Claude nesta rodada.
+
+O gerador produz de 1 a 10 slides, 1080 × 1350, com fundo escuro, destaque roxo, marca, título, corpo e numeração. Valida limites de texto e altura, recusando conteúdo que não cabe. Cada produção usa pasta nova `Post_<identificador>` dentro de `_central/Artifice`.
+
+Saídas: PNG e PSD por slide, mais `briefing.json` com textos, legenda, hashtags, fontes e lista de imagens. **PSD é RGB composto, rasterizado, sem camadas de texto editáveis.** Foi testado como PSD legível, não como documento de edição por camadas. O JSON permite regenerar a composição.
+
+Ainda não há modelos específicos para cada campeonato, promoções com fotos/preços, fotografias/memes contextualizados, quadros de podcast, recortes automáticos de pessoas nem sistema completo de imagens e direitos de uso. As categorias no prompt não equivalem a layouts implementados. A interface oferece download do PSD da capa; não há botão para baixar todos os PSDs em lote.
+
+Peças de pautas com IA são entregues automaticamente ao Despachante após geração. Peças manuais possuem botão de entrega. Se a geração falhar durante os slides, pode restar pasta incompleta sem manifesto; ela não entra na lista de produções completas, mas ainda falta limpeza dedicada desses resíduos.
+
+## 6. Tecelão — entrada automática e limites
+
+[tecelao.py](./app/tecelao.py) reaproveita inventário, agrupamento de takes, renomeação, transcrição, identificação e pipeline existentes. Não substitui os scripts de mídia por um editor novo.
+
+O botão “Iniciar Tecelão autônomo” permite executar sobre projeto existente. Se a renomeação não estiver concluída, inventaria e aplica plano com log de desfazer. Usa regras/preferências de dispositivos existentes; câmera desconhecida recebe identificador genérico, e foco desconhecido fica como `Participantes`. Isso não é reconhecimento visual das identidades.
+
+Se o formato não estiver confirmado, reutiliza transcrição compatível ou chama a transcrição existente; identifica o formato e confirma automaticamente quando a confiança declarada for **maior ou igual a 0,85**. Abaixo disso, para solicitando confirmação. A confiança é a resposta do modelo, não uma medida calibrada de acerto.
+
+Na página de Projetos há ativação opcional para novas mídias. [monitor.py](./app/monitor.py) agora considera a estabilidade do grupo: em modo automático, todos os arquivos pendentes daquele projeto precisam ficar 120 segundos sem alteração. No modo anterior de aviso/inventário, permanece 30 segundos. Ativar não faz varredura retroativa dos projetos antigos.
+
+**Ainda não implementado:** inbox global que crie e nomeie projetos a partir de arquivos soltos; garantia de cópia completa além da janela de estabilidade; nova identificação de pessoas/câmeras; escolha integral de estratégia 16:9/9:16; combinação de hooks e falas em anúncios; remoção de todas as confirmações seguintes; ligação automática de todas as entregas de vídeo ao novo painel do Despachante. Sincronização, Whisper e diarização continuam dependendo das ferramentas/configuração e limitações existentes. Não se deve prometer ausência de erros.
+
+## 7. Despachante — entrega não é publicação
+
+`/despachante` lista manifestos recebidos em `_central/Despachante`, com legenda, pasta e estado `aguardando_conexao`. O destino registrado é 4Gamers. Entregar novamente a mesma peça grava o mesmo manifesto, evitando duplicar o item pelo ID.
+
+Esse comportamento é persistência local, não confirmação de agendamento externo. Não foi enviado post real. A agenda de vídeos antiga permanece separada e o envio externo continua não implementado neste fluxo. Conectar um MCP sozinho não completa o trabalho: ainda é necessário implementar agendamento real, upload, recibos, consulta de estado, reconciliação após timeout e proteção contra duplicação externa.
+
+## 8. Correção de notificações
+
+Havia duas rotas `/api/notificacoes`. Foram separadas: eventos dos jobs permanecem nesse endereço; avisos de novas mídias passaram a `/api/midias/avisos`. A página Projetos foi atualizada para consumir o endereço de mídia. Isso corrige a colisão sem misturar os dois formatos de resposta.
+
+## 9. Executável e release
+
+Release publicada: [v1.0.0-preview.1](https://github.com/fd4gm/4GamersProjectManager/releases/tag/v1.0.0-preview.1), baseada em `ab55d70`.
+
+[Download do executável](https://github.com/fd4gm/4GamersProjectManager/releases/download/v1.0.0-preview.1/4GamersPM-1.0.0-preview.exe).
+
+[scripts/build-release.ps1](./scripts/build-release.ps1) empacota fontes/assets/regras/scripts e compila [Launcher.cs](./scripts/Launcher.cs) com o compilador .NET do Windows. O executável extrai o pacote em `%LOCALAPPDATA%/4GamersPM/releases/1.0.0-preview` e chama o inicializador PowerShell existente.
+
+Requer Python 3.12, internet para dependências na primeira instalação, WebView2/Edge e ferramentas externas de mídia/Claude conforme o uso. Não embute Python, CUDA, modelos Whisper, Photoshop nem autenticações. Não é instalação offline. O teste executado foi extração com `--extract-only`, não uma instalação completa em PC limpo.
+
+Limitações de distribuição: versão/caminho estão fixos; arquivos já extraídos não são substituídos. Nova release precisa versionar o destino ou implementar atualização. O launcher ainda não resolve toda a identidade visual do processo Python/WebView2 no Gerenciador de Tarefas. A release existente **não contém os ajustes de cor e navegação de 04/12**, feitos depois dela; não foi republicada nesta rodada documental.
+
+## 10. Evidências de validação
+
+- Suíte passou de 83 para **94 testes** na rodada dos gerentes.
+- Novos testes em [test_gerentes.py](./tests/test_gerentes.py): limites da retenção, deduplicação, expiração, rejeição de URL inválida, abertura de PNG/PSD gerados e resposta das rotas principais.
+- JavaScript passou na validação sintática e editor não apontou erros na rodada anterior.
+- Navegador confirmou Vigilante, Artífice, Despachante e Projetos com as duas barras visíveis, sem overflow horizontal ou erros de JavaScript.
+- Executável compilou e extraiu o módulo dos gerentes com sucesso.
+- Esses testes não certificam coleta de todas as fontes reais, qualidade de edição, desenho editorial, contas sociais, publicação ou automação completa. Nenhum render de produção ou post foi iniciado para simular esses aceites.
+
+## 11. O que depende de conexão e o que depende de desenvolvimento
+
+**Configuração/conexão:** fontes RSS/JSON escolhidas, Claude autenticado, scripts de mídia e GPU, caminhos locais/Nextcloud, contas/MCPs externos quando seus adaptadores forem implementados.
+
+**Desenvolvimento restante:** conectores sociais específicos; relevância por item e deduplicação semântica; referências Vigilante→Tecelão; inbox com criação/nomeação de projetos; edição autônoma completa e variantes de anúncios; templates editoriais de imagem; PSD por camadas; publicação real com recibos; conversa única e abrangente por projeto; recuperação/retry robustos; atualização/versionamento do executável e teste em PC limpo.
+
+**Prioridades para quem retomar:** preservar o código e os dados atuais; não tratar `aguardando_conexao` como publicado; não declarar que conectar contas termina toda a implementação; revisar persistência/concorrência em múltiplos PCs e recuperação de interrupções antes de habilitar produção em massa. JSONs compartilhados e fila SQLite local não constituem coordenação distribuída. Executar testes com dados de teste e registrar separadamente o que foi simulado e o que foi observado em mídia real.
+
+### Verificação dos ajustes visuais de 04/12
+O navegador confirmou os seis SVGs servidos contendo `#ebebee`, um único link para Configurações, posicionado a 20 px do fim da janela na primeira barra, e abertura correta de `/configuracoes` pelo ícone. O editor não apontou erros no template. Não foi necessário executar novamente a suíte Python para esta alteração de assets/template e documentação.
