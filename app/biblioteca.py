@@ -2,6 +2,8 @@
 import json
 import random
 import re
+import asyncio
+import weakref
 from pathlib import Path
 from app import midias, processos
 from app.estado import gravar_json
@@ -18,6 +20,7 @@ def classificar(nome):
 def ler(root):
     data=midias.ler(Path(root)/'_indice.json', {'itens':[]})
     for item in data['itens']:
+        if item.get('tipo')=='personagem': item['tipo']=TIPOS.get(Path(item['arquivo']).suffix.lower(),'imagem')
         if item.get('tipo') not in ('musica','sfx'):
             meta=metadados(item['arquivo'])
             item.update(generos=[],vibes=[],temas=meta['temas'],usos=meta['usos'])
@@ -51,7 +54,6 @@ def metadados(rel):
     tipo=TIPOS[path.suffix.lower()]
     if any(p in ('sfx','sons','efeitos sonoros') for p in partes[:-1]): tipo='sfx'
     elif any(p in ('musicas','music','trilhas') for p in partes[:-1]) and tipo in ('musica','sfx'): tipo='musica'
-    elif 'personagens' in partes[:-1]: tipo='personagem'
     tags=list(dict.fromkeys(t for t in re.findall(r'[a-z0-9]+',texto.rsplit('.',1)[0]) if len(t)>2 and not t.isdigit()))[:24]
     grupos={'suspense':['suspense','tension','tense','thriller'],'mistério':['mystery','misterio','dark'],
             'investigação':['detective','investig','spy'],'briga':['fight','battle','combat','briga'],
@@ -78,7 +80,16 @@ def metadados(rel):
     return {'temas':temas,'usos':usos,'nome':path.stem,'pasta':path.parent.as_posix(),'tipo':tipo,'tags':tags,'vibes':vibes,'generos':generos,'origem_tags':'nome_e_pasta'}
 
 
-async def indexar(root, log=lambda _:None):
+_locks=weakref.WeakKeyDictionary()
+
+async def indexar(root, log=lambda _:None, somente=None):
+    """Serialize updates; bank downloads can index one file without rescanning the acervo."""
+    locks=_locks.setdefault(asyncio.get_running_loop(),{})
+    async with locks.setdefault(str(Path(root).resolve()),asyncio.Lock()):
+        return await _indexar(root,log,somente)
+
+
+async def _indexar(root, log=lambda _:None, somente=None):
     from datetime import datetime, timezone
     root = Path(root).resolve()
     if not root.is_dir(): raise ValueError('Configure uma Biblioteca existente.')
@@ -86,18 +97,22 @@ async def indexar(root, log=lambda _:None):
     # Recupera metadados de arquivos movidos somente quando a assinatura é única.
     assinaturas={}
     for i in anteriores.values(): assinaturas.setdefault(i.get('assinatura'),[]).append(i)
-    itens=[]
+    alvo=Path(somente).resolve() if somente else None
+    if alvo and (not alvo.is_relative_to(root) or not alvo.is_file()):raise ValueError('Arquivo fora da Biblioteca.')
+    itens=[i for rel,i in anteriores.items() if rel!=alvo.relative_to(root).as_posix()] if alvo else []
     registros={}
-    for manifesto in root.rglob('_fontes.json'):
+    manifestos=[alvo.parent/'_creditos.json',alvo.parent/'_fontes.json'] if alvo else [*root.rglob('_creditos.json'),*root.rglob('_fontes.json')]
+    for manifesto in manifestos:
         if not manifesto.resolve().is_relative_to(root):continue
         registros_fonte=midias.ler(manifesto,[])
         if not isinstance(registros_fonte,list):continue
         for registro in registros_fonte:
             if not isinstance(registro,dict):continue
+            if manifesto.name=='_creditos.json':registro={**registro,'fonte':'freesound'}
             arquivo=(manifesto.parent/str(registro.get('arquivo',''))).resolve()
             if arquivo.is_relative_to(root) and arquivo.parent==manifesto.parent.resolve():
                 registros[arquivo.relative_to(root).as_posix()]=registro
-    for path in sorted(root.rglob('*')):
+    for path in ([alvo] if alvo else sorted(root.rglob('*'))):
         if not path.is_file() or path.suffix.lower() not in TIPOS or not path.resolve().is_relative_to(root): continue
         rel=path.relative_to(root).as_posix()
         stat=path.stat(); signature=f'{stat.st_size}:{stat.st_mtime_ns}'
@@ -118,12 +133,14 @@ async def indexar(root, log=lambda _:None):
             try: item['duracao']=float(json.loads(result['stdout'])['format']['duration'])
             except (ValueError,KeyError,TypeError): item['aviso']='Duração indisponível'
         registro=registros.get(rel)
-        if registro and registro.get('fonte') in ('pixabay','unsplash'):
+        if registro and registro.get('fonte') in ('pixabay','unsplash','freesound','sketchfab'):
             pagina=str(registro.get('pagina',''));licenca=str(registro.get('licenca',''))
             from urllib.parse import urlparse
             host=(urlparse(pagina).hostname or '').lower()
             provedor=registro['fonte']
-            if host in (provedor+'.com','www.'+provedor+'.com') and pagina.startswith('https://') and licenca:
+            dominio='freesound.org' if provedor=='freesound' else provedor+'.com'
+            permitido=licenca in ('CC0','CC-BY') if provedor=='freesound' else bool(registro.get('comercial')) if provedor=='sketchfab' else bool(licenca)
+            if host in (dominio,'www.'+dominio) and pagina.startswith('https://') and permitido:
                 tags=registro.get('tags',[])
                 if isinstance(tags,str):tags=[t.strip() for t in tags.split(',') if t.strip()]
                 item.update(copyright='livre',revisado=True,fontes=[pagina],condicoes=licenca,

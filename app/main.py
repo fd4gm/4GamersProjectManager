@@ -70,7 +70,8 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Cache-Control"] = "no-store"
+        # Immutable assets survive navigation; HTML/API state always remains fresh.
+        response.headers["Cache-Control"] = "public, max-age=3600" if request.url.path.startswith('/assets/') else "no-cache" if request.url.path.startswith('/static/') else "no-store"
         return response
 
     for error in (ValueError, OSError, KeyError):
@@ -104,7 +105,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
 
     @app.get("/api/health")
     def health():
-        return {"app": "4GamersPM", "versao": "1.0.0-preview.3", "fase": 9, "workspace": str(ROOT)}
+        return {"app": "4GamersPM", "versao": "1.0.0-preview.4", "fase": 9, "workspace": str(ROOT)}
 
     @app.get("/projetos")
     def painel(request: Request):

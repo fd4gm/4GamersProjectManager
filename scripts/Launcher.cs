@@ -6,11 +6,11 @@ using System.Diagnostics;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("4Gamers Project Manager")]
 [assembly: AssemblyProduct("4Gamers Project Manager")]
-[assembly: AssemblyVersion("1.0.0.3")]
+[assembly: AssemblyVersion("1.0.0.4")]
 class Launcher {
  [STAThread] static void Main(string[] args) {
   try {
-   string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"4GamersPM","releases","1.0.0-preview.3");
+   string target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"4GamersPM","releases","1.0.0-preview.4");
    Directory.CreateDirectory(target);
    using(Stream resource=Assembly.GetExecutingAssembly().GetManifestResourceStream("app.zip"))
    using(ZipArchive zip=new ZipArchive(resource,ZipArchiveMode.Read)) {

@@ -66,6 +66,35 @@ def youtube(root,acao,dados):
 def main():
     root=Path(sys.argv[1]).resolve();acao=sys.argv[2];dados=json.load(sys.stdin)
     if acao in ('youtube_listar','youtube_responder'):value=youtube(root,acao,dados)
+    elif acao in ('freesound_buscar','freesound_baixar'):
+        m=carregar(root/'freesound/fs_core.py','pm_freesound')
+        if acao.endswith('buscar'):
+            value=m.buscar(**dados)
+            value['itens']=[{**s,'descricao':s['nome'],'audio':s.get('previa_mp3'),'previa':''} for s in value.pop('sons')]
+        else:value=m.baixar(**dados)
+    elif acao in ('sketchfab_buscar','sketchfab_baixar'):
+        m=carregar(root/'3d/sketchfab.py','pm_sketchfab')
+        if acao.endswith('buscar'):
+            rows=[];seen=set()
+            for lic in m.LIC_COMERCIAL:
+                result=m.get(m.API+'/search',type='models',q=dados['consulta'],downloadable='true',license=lic,count=12)
+                for raw in result.get('results',[]):
+                    if raw['uid'] in seen or raw.get('isAgeRestricted'):continue
+                    seen.add(raw['uid']);s=m.resumo(raw)
+                    rows.append({**s,'id':s['uid'],'pagina':s['url'],'previa':s['thumb'],'descricao':s['nome']})
+            value={'total':len(rows),'itens':rows}
+        else:
+            import contextlib,io
+            from types import SimpleNamespace
+            m.MODELOS=Path(dados['pasta'])
+            uid=dados['uid']
+            if not __import__('re').fullmatch('[0-9a-f]{32}',uid):raise ValueError('Modelo inválido.')
+            with contextlib.redirect_stdout(io.StringIO()):
+                m.baixar_um(uid,SimpleNamespace(forcar=False,nome='',categoria='Importados',formato='glb',max_textura=0,projeto=''))
+            infos=list(m.MODELOS.rglob('*_'+uid[:6]+'/info.json'))
+            if not infos:raise ValueError('Modelo não foi baixado.')
+            info=json.loads(infos[0].read_text(encoding='utf-8'))
+            value={**info,'arquivo':str(infos[0].parent/info['arquivo']),'pagina':info['url'],'credito':info['creditos']}
     else:
         permitidas={'buscar_imagens','buscar_videos','baixar_imagem','baixar_video','buscar_unsplash','baixar_unsplash'}
         if acao not in permitidas:raise ValueError('Integração não permitida.')

@@ -5,7 +5,7 @@ import json
 from datetime import datetime,timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from pydantic import BaseModel,Field
+from pydantic import BaseModel,Field,model_validator
 from app.estado import gravar_json
 from app import processos
 
@@ -21,8 +21,16 @@ class Revisao(BaseModel):
 class Regra(BaseModel):
     tipo:str=Field(min_length=1)
     redes:list[str]=Field(min_length=1)
-    dia:int=Field(ge=0,le=6)
+    dia:int=Field(default=0,ge=0,le=6)
+    dias:list[int]=Field(default_factory=list)
     hora:str=Field(pattern=r'^([01]\d|2[0-3]):[0-5]\d$')
+
+    @model_validator(mode='after')
+    def validar_dias(self):
+        if not self.dias:self.dias=[self.dia]
+        if any(d<0 or d>6 for d in self.dias):raise ValueError('Dias devem estar entre segunda e domingo.')
+        self.dias=sorted(set(self.dias));self.dia=self.dias[0]
+        return self
 
 
 class Config(BaseModel):
@@ -71,7 +79,7 @@ class Despachante:
         for n in range(90):
             dia=agora.date()+timedelta(days=n)
             for regra in sorted(cfg.regras,key=lambda r:r.hora):
-                if regra.tipo!=item['tipo'] or regra.dia!=dia.weekday():continue
+                if regra.tipo!=item['tipo'] or dia.weekday() not in regra.dias:continue
                 dt=datetime.fromisoformat(f'{dia}T{regra.hora}:00').replace(tzinfo=agora.tzinfo)
                 if dt<=agora:continue
                 if any(any(rede in x['agendamento']['redes'] for rede in regra.redes) and x['agendamento']['data']==dt.isoformat() for x in ocupados):continue

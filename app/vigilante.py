@@ -24,7 +24,12 @@ class Catalogo:
         self.root=Path(root); self.lock=threading.RLock()
     def config(self):
         p=self.root/'fontes.json'
-        return json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'ativo':False,'fontes':[]}
+        with self.lock:
+            value=json.loads(p.read_text(encoding='utf-8')) if p.exists() else {'ativo':False,'fontes':[]}
+            if not value.get('fontes_padrao_versao'):
+                from app.fontes_padrao import completar
+                value=completar(value);gravar_json(p,value)
+            return value
     def configurar(self,value):
         fontes=value.get('fontes',[])
         if not isinstance(fontes,list) or len(fontes)>100: raise ValueError('Até 100 fontes.')
@@ -34,7 +39,7 @@ class Catalogo:
             dias(float(f.get('nota',5)))
         limite=int(value.get('pecas_por_coleta',0))
         if not 0<=limite<=10:raise ValueError('Limite de produção entre 0 e 10 por coleta.')
-        with self.lock: gravar_json(self.root/'fontes.json',{'ativo':bool(value.get('ativo')),'tiktok':bool(value.get('tiktok')),'fontes':fontes,'pecas_por_coleta':limite,'nota_minima':float(value.get('nota_minima',6))})
+        with self.lock: gravar_json(self.root/'fontes.json',{'fontes_padrao_versao':1,'ativo':bool(value.get('ativo')),'tiktok':bool(value.get('tiktok')),'fontes':fontes,'pecas_por_coleta':limite,'nota_minima':float(value.get('nota_minima',6))})
         return self.config()
     def itens(self):
         with self.lock:

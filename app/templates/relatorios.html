@@ -10,6 +10,6 @@
   <p x-text="dados.redes?.[rede]?.diagnostico || ''"></p>
   <details x-show="dados.redes?.[rede]?.comando"><summary>Comando e saída completa</summary><pre x-text="dados.redes?.[rede]?.comando"></pre><p>Código: <span x-text="dados.redes?.[rede]?.codigo"></span></p><pre x-text="dados.redes?.[rede]?.stdout"></pre><pre class="error" x-text="dados.redes?.[rede]?.stderr"></pre></details>
  </article></template></div>
-<button class="button" x-show="dados.id" :disabled="ocupado" @click="api('/api/relatorios/'+dados.id+'/resumo',{method:'POST'}).then(()=>location.href='/jobs').catch(e=>erro=e.message)">Resumo do mês com Claude</button>
+<button class="button" x-show="dados.id" :disabled="ocupado" @click="api('/api/relatorios/'+dados.id+'/resumo',{method:'POST'}).then(()=>navigatePM('/jobs')).catch(e=>erro=e.message)">Resumo do mês com Claude</button>
 </section>
 {% endblock %}

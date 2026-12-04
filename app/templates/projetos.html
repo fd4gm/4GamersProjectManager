@@ -6,7 +6,7 @@
 <article class="project-card"><div class="card-top"><div class="format-icon format-{{ p.formato }}">{{ p.sigla }}</div><span class="pill status-{{ p.status }}"><i></i>{{ p.status_label }}</span></div>
 <div class="card-caption">{{ p.data[6:8] }}/{{ p.data[3:5] }}/20{{ p.data[0:2] }} <span>·</span> {{ p.formato }}</div><h3>{{ p.titulo }}</h3><p class="project-name">{{ p.nome }}</p>
 <div class="project-step"><span>{{ p.etapa }}</span>{% if p.total_etapas %}<small>{{ p.concluidas }}/{{ p.total_etapas }}</small>{% else %}<small>—</small>{% endif %}</div><div class="progress-track"><span style="width:{{ (100 * p.concluidas / p.total_etapas)|round if p.total_etapas else 0 }}%"></span></div>
-<div class="card-bottom"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="location.href='/projeto/'+encodeURIComponent($el.dataset.nome)" aria-label="Ver projeto {{ p.nome }}">Ver projeto <span>→</span></button></div></article>
+<div class="card-bottom"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="navigatePM('/projeto/'+encodeURIComponent($el.dataset.nome))" aria-label="Ver projeto {{ p.nome }}">Ver projeto <span>→</span></button></div></article>
 {% endfor %}</div>
 <div class="project-table-wrap"><table class="project-table">
 <thead><tr><th scope="col">Projeto</th><th scope="col">Data</th><th scope="col">Formato</th><th scope="col">Etapa atual</th><th scope="col">Progresso</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
@@ -17,6 +17,6 @@
 <td>{{ p.etapa }}</td>
 <td><div class="row-progress"><div class="progress-track"><span style="width:{{ (100 * p.concluidas / p.total_etapas)|round if p.total_etapas else 0 }}%"></span></div><small>{% if p.total_etapas %}{{ p.concluidas }}/{{ p.total_etapas }} etapas{% else %}—{% endif %}</small></div></td>
 <td><span class="pill status-{{ p.status }}"><i></i>{{ p.status_label }}</span></td>
-<td><div class="row-actions"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="location.href='/projeto/'+encodeURIComponent($el.dataset.nome)" aria-label="Ver projeto {{ p.nome }}">Ver <span>→</span></button></div></td>
+<td><div class="row-actions"><button class="text-button" data-nome="{{ p.nome }}" @click="abrirPasta($el.dataset.nome)" title="Abrir pasta no Explorador">Abrir pasta <span>↗</span></button><button class="card-open" data-sound="open" data-nome="{{ p.nome }}" @click="navigatePM('/projeto/'+encodeURIComponent($el.dataset.nome))" aria-label="Ver projeto {{ p.nome }}">Ver <span>→</span></button></div></td>
 </tr>{% endfor %}</tbody></table></div>{% endif %}
 

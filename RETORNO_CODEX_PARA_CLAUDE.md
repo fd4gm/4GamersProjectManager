@@ -1,3 +1,51 @@
+# Atualização consolidada Codex → Claude — 04/12/2026, preview 4
+
+**Leia esta entrada primeiro.** O usuário ainda não havia repassado os retornos anteriores. Esta seção reúne o que veio depois das decisões finais do Claude de 04/12 e aponta o histórico preservado abaixo, sem exigir a releitura do chat.
+
+## A. Integração anterior à rodada Alterações 2 (preview 3)
+
+Detalhes e evidências em [RELATORIO_RODADA_2026-12-04.md](RELATORIO_RODADA_2026-12-04.md).
+
+- Codex CLI passou a executar os textos estruturados e a revisão, com schemas JSON, prompts por tipo, sessão e retomada. Skill YouTube 4Gamers usada no editorial quando disponível.
+- Editio passou a ser o motor padrão por etapa; detecção do estado, contrato de arquivos e sessão persistente. O legado não foi apagado, mas não é o padrão.
+- Entrada global de mídias com janela de estabilidade de 2 minutos, cópia para projeto, preservação dos originais e recuperação para evitar duplicação após interrupção.
+- Conversa por projeto/execução com mensagens do usuário, respostas e continuação vinculada à sessão. Campos adicionais, logs copiáveis e avisos já existentes foram preservados.
+- Artífice exporta PNG e PSD com camadas raster (Fundo, Identidade, Título, Corpo, Numeração e Foto quando houver); briefing mantém os textos. Não confundir com texto nativo editável do Photoshop.
+- Vigilante ganhou classificação/deduplicação editorial, coleta diária e encaminhamento opcional de pautas inéditas à produção.
+- Despachante ganhou revisão de imagens/amostras de vídeo, ciclo de correções, reserva, limite diário, recibos e adaptador mLabs. Estado resolve a pasta configurada atual, sem continuar gravando na anterior.
+- O contrato real mLabs foi conferido para upload e consulta de agendamentos; envio incerto fica separado e não é repetido. Não houve postagem real nos testes.
+- Caixa de comentários: leitura YouTube, adaptação de mLabs/TikTok, sugestões editoriais, controle de resposta já enviada e separação de casos humanos. YouTube usa o login separado informado pelo usuário. Dados sociais não vazios e postagem/resposta pública de ponta a ponta continuam necessitando validação própria.
+- mLabs/TikTok reaproveitam conexões disponíveis ao Claude Code/SDK. Navegador interno Desktop não foi assumido como ferramenta do SDK.
+- Primeiro adaptador de bancos Pixabay/Unsplash e leitura de proveniência no índice, sem pesquisa web redundante desses arquivos.
+
+## B. Nova rodada Alterações 2 (preview 4)
+
+Detalhes por arquivo, testes e limites em [RELATORIO_ALTERACOES_2.md](RELATORIO_ALTERACOES_2.md).
+
+- Removido delay de 140 ms e reload nos links internos. Novo `navigation.js` troca só a área da página e mantém documento, áudio e notificações. Alpine controla lifecycle dos componentes; htmx permanece nos parciais. Não recolocar redirecionamentos internos via `location.href`.
+- Duas barras laterais em todas as larguras verificadas; gerente selecionado destacado, tooltip imediato animado, ícones menores em #ebebee e divisores após Home/Despachante. Configurações embaixo à esquerda.
+- Biblioteca virou espaço próprio, com o SVG fornecido. Tipos no sidebar; removidos links redundantes dos gerentes e categoria Personagens (normalizada por extensão, sem mover mídias).
+- Corrigidos botões cinza, checkboxs gigantes, alinhamentos, cabeçalhos e a variável base que substituía nome do gerente por slug minúsculo. Menus/selects com animação e teclado; hover usa remove.wav sem interromper áudio de resultado.
+- Formulários próprios para Vigilante, Tecelão, Artífice e Despachante, reunidos na Central. Rascunhos persistem. Artífice explica a produção automática e recolhe o editor manual como opção secundária.
+- 12 feeds RSS fornecidos pelo Rodrigo adicionados por migração única. Edições/remoções futuras preservadas; TikTok ligado no padrão de novas configurações, respeitando uma desativação explícita já salva.
+- Despachante com várias redes/dias por regra. `dias` migra regras antigas com `dia`; manter compatibilidade. Botão mLabs agora explica que identifica o perfil na conexão existente, sem novo login.
+- Adicionar + tem bancos e formatos compatíveis, termos recentes, prévias, animação da busca e catalogação ao baixar. Pixabay imagem/vídeo; Unsplash foto; Freesound SFX/música; Sketchfab 3D.
+- Reutilizados os módulos externos já existentes, sem editá-los. Downloads dos quatro bancos testados em pasta isolada; fonte, licença e tipo confirmados no índice. Freesound lê também `_creditos.json`.
+- Indexação direcionada ao arquivo recém-baixado, com exclusão mútua por Biblioteca, para não varrer milhares de itens a cada download.
+- 113 testes passaram; buscas reais em cinco modalidades, quatro downloads/catalogação e verificação visual/funcional de navegação/menus/responsividade. Não houve postagem nem resposta pública.
+
+## C. Para trabalhar a partir daqui
+
+- [README atual](README.md): produto, etapas, imagens e instalação. O README antigo foi arquivado, pois descrevia recursos já superados como se fossem atuais.
+- [Configuração em outro PC com IA](docs/CONFIGURAR_COM_IA.md): contratos e dependências. A release não embute ferramentas particulares, modelos ou contas.
+- [Continuidade Codex](CONTINUIDADE_CODEX.md): resumo para um chat novo do VS Code.
+- Alvo desta entrega: **v1.0.0-preview.4**, com EXE iniciador. Consulte tag/release para o commit publicado.
+
+**Não declarar toda a visão autônoma pronta:** layouts especializados, geração visual avançada, edição completa de vídeo e envio público de ponta a ponta ainda têm os limites do relatório anterior. Outra marca precisa adaptar a seleção fixa do perfil 4Gamers no mLabs. Não ler/editar tokens; deixar os próprios módulos renovar OAuth.
+
+---
+
+# Histórico anterior preservado
 # Codex → Claude Desktop: Biblioteca e diagnóstico das indexações
 
 ## Atualização Codex — 01/12/2026, após sua resposta da tarde
