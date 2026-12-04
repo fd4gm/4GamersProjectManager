@@ -22,6 +22,13 @@ class Configuracao(BaseModel):
     biblioteca: str
     relatorios: str
     entrada_mlabs: str = ""
+    motor_producao: str = 'editio'
+
+    @field_validator('motor_producao')
+    @classmethod
+    def motor_valido(cls,value):
+        if value not in ('editio','legado'):raise ValueError('Motor deve ser editio ou legado.')
+        return value
 
     @field_validator("projetos", "ferramentas", "biblioteca", "relatorios", "entrada_mlabs")
     @classmethod

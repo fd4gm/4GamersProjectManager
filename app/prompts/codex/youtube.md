@@ -1,0 +1,1 @@
+Use a skill publicacao-4gamers para gerar os textos de YouTube. Use somente a transcrição final e o contexto fornecidos. Não invente capítulos, falas nem números de episódio. Produza as três alternativas exigidas no contrato, com voz do canal e sem clichês.

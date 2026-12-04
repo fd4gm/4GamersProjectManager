@@ -45,7 +45,8 @@ async def gerar(projeto,cfg,log):
             ep=(await producao.chamar(projeto,'episodio',{'formato':contexto['regra']['nome']},Episodio,log)).model_dump()
         except Exception as exc: ep['evidencia']='Consulta indisponível: '+str(exc)
     dados={**contexto,'transcricao_final':transcript,'episodio':ep['numero'] or '[número]'}
-    value=(await producao.chamar(projeto,'textos',dados,Textos,log)).model_dump()
+    from app.codex_bridge import chamar
+    value=(await chamar(projeto,'youtube',dados,Textos,log)).model_dump()
     value.update(episodio=ep,fonte=str(source),aprovado=False)
     gravar_json(projeto/'.pm/textos.json',value)
     midias.estado(projeto,'textos','aguardando_confirmacao')

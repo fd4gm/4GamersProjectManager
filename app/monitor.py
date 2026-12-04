@@ -48,6 +48,8 @@ class Monitor:
         data['itens'].insert(0,{'projeto':p.name,'mensagem':'Mídia nova estável: pronto para renomear.'})
         data['itens']=data['itens'][:100];gravar_json(self.arquivo,data);log(data['itens'][0]['mensagem'])
     async def executar(self):
+        from app.entrada import Entrada
+        entrada=Entrada()
         while True:
             try:
                 root=Path(self.config.ler().projetos).resolve()
@@ -63,7 +65,11 @@ class Monitor:
                         self.observer=PollingObserver(timeout=2);self.observer.schedule(Eventos(),str(root),recursive=True);self.observer.start()
                 for nome in self.prontos():
                     automatico=midias.ler(root/'_central/automacao.json',{}).get('ativo',False)
+                    if automatico:pipeline.invalidar(projetos.resolver(root,nome))
                     self.jobs.criar('tecelao' if automatico else 'inventario',{'nome':nome,'raiz':str(root)},'Mídia nova · '+nome)
+                if midias.ler(root/'_central/automacao.json',{}).get('ativo',False):
+                    novo=await asyncio.to_thread(entrada.verificar,root)
+                    if novo:self.jobs.criar('tecelao',{'nome':novo,'raiz':str(root)},'Entrada automática · '+novo)
             except (OSError,ValueError) as exc:
                 # Uma pasta Nextcloud temporariamente indisponível não derruba o servidor.
                 self.erro=str(exc)

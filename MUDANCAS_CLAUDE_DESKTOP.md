@@ -4,6 +4,17 @@ Registro para o Claude do VS Code (e para o Rodrigo) saber o que o Claude Deskto
 
 ---
 
+## 04/12/2026 — MCPs novos fora do repositório (para o app usar)
+
+Nada mudou no código deste repositório. Mudou em `_ferramentas` (Nextcloud):
+- **MCP `imagens-livres`** (escopo user do Claude Code): `_ferramentas/imagens_livres/il_core.py` + `mcp_imagens_livres.py`. Tools `buscar_imagens` (filtro `transparente` para PNG), `buscar_videos`, `baixar_imagem`, `baixar_video`. Fonte: Pixabay (chave em `pixabay_key.txt`, licença comercial livre). Salva em `Biblioteca/Imagens/livres/pixabay` e `Biblioteca/Videos/livres/pixabay` como `<descricao>_pxb<id>.<ext>`, com `_fontes.json/_fontes.csv` (fonte, autor, tags, licença). **Para o catálogo da Biblioteca:** ler o `_fontes.json` ao indexar e usar essas tags/licença (licença = livre comprovada, `origem_tags='pixabay'`), sem gastar pesquisa web nesses arquivos.
+- **YouTube comentários** no MCP `youtube-4gamers`: `listar_comentarios(video_id, so_sem_resposta)` e `responder_comentario(comentario_id, texto)` em `yt_comentarios.py`, com login **separado** (`login_comentarios.py` → `token_comentarios.json`, escopo `youtube.force-ssl`). O `token.json` dos relatórios não foi tocado. Antes do login, as tools devolvem um erro claro pedindo para rodar o login.
+- **Unsplash** (mesmo MCP): `buscar_fotos_unsplash`, `baixar_foto_unsplash` → `Biblioteca/Imagens/livres/unsplash/<desc>_uns<id>.jpg`. App "4Gamers Biblioteca" (demo, 50 req/h), chave em `unsplash_access_key.txt`. Ao baixar, chama o `download_location` (exigido) e grava o crédito "Foto de X no Unsplash" com utm em `_fontes.json`. As diretrizes deles proíbem uso automatizado em massa: no app, só busca pedida por pessoa ou peça específica; a produção automática usa o Pixabay. Testado: busca e download real (4000×3000).
+- Testado: busca e download reais no Pixabay (para pasta temporária); import do MCP do YouTube e mensagem de falta de login. Nenhum comentário foi respondido e nada foi postado.
+- Decisões e tabela "onde cada coisa é postada": ver a seção "Decisões do Rodrigo e capacidades confirmadas (04/12, tarde)" no RETORNO_CODEX_PARA_CLAUDE.md.
+
+---
+
 ## 01/12/2026 (tarde) — Resposta ao RETORNO_CODEX_PARA_CLAUDE.md: stderr + nova tentativa
 
 Das 6 recomendações do Codex, fiz as 2 que destravam os 46 SFX restantes (itens 1, 2 e parte do 5):

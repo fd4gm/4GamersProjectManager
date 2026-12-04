@@ -331,3 +331,139 @@ Limitações de distribuição: versão/caminho estão fixos; arquivos já extra
 
 ### Verificação dos ajustes visuais de 04/12
 O navegador confirmou os seis SVGs servidos contendo `#ebebee`, um único link para Configurações, posicionado a 20 px do fim da janela na primeira barra, e abertura correta de `/configuracoes` pelo ícone. O editor não apontou erros no template. Não foi necessário executar novamente a suíte Python para esta alteração de assets/template e documentação.
+
+---
+
+# Análise do Claude Desktop — 04/12/2026: o app contra o planejamento do Rodrigo
+
+Conferi por amostragem o relatório consolidado acima contra o código (HEAD `611d687`): **94 testes passam**, a retenção por nota está em `vigilante.dias()`, a conversa filtra só `producao`/`transcrever` (`app.js`, `conversaProjeto`), o PSD do Artífice é RGB chapado (`artifice.psd()`), o Despachante grava manifestos `aguardando_conexao` e nenhum código do app chama a skill Editio-Absoluta. **O relatório do Codex é fiel ao código**; não achei afirmação exagerada.
+
+## Planejado × entregue
+
+Legenda: ✅ feito · 🟡 parcial · ❌ não feito.
+
+| Pilar | Pedido do Rodrigo | Estado |
+|---|---|---|
+| Central | Painel admin com status de cada etapa/tarefa dos 4 gerentes | 🟡 Central e 4 destinos existem; status = contagem dos últimos 100 jobs, sem etapa por gerente |
+| Conversa | Aba "Conversa" no fim da linha das etapas; uma instância por projeto, estilo chat | 🟡 Botão e chat existem; não é uma sessão única; jobs `tecelao` ficam de fora |
+| Vigilante | RSS, APIs | 🟡 RSS/Atom/JSON genérico ✅; sem APIs autenticadas |
+| Vigilante | Explorar do Instagram / TikTok, Google Trends | ❌ |
+| Vigilante | Nota de importância 0–10 **por informação** | ❌ A nota é fixa por fonte; ninguém avalia cada notícia |
+| Vigilante | Retenção 1/4/7/14 dias, redundantes apagadas | 🟡 Retenção ✅; dedup só por URL igual (mesma notícia em 2 sites fica duplicada) |
+| Vigilante | Enviar referências de formato/motion ao Tecelão | ❌ |
+| Tecelão | Perceber mídia nova e começar sozinho (~2 min estável) | 🟡 120 s ✅, mas só dentro de projeto existente; não cria/nomeia projeto a partir de arquivos soltos |
+| Tecelão | Takes e renomear sem input | 🟡 Renomeia sozinho, mas foco desconhecido vira "Participantes" (sem reconhecer pessoa/câmera) |
+| Tecelão | Whisper + pyannote, sincronização, cortes | 🟡 Reaproveita o pipeline existente |
+| Tecelão | 3 caminhos: 16:9 longos / 9:16 curtos / 9:16 anúncios com 1 vídeo por hook | ❌ Escolha de caminho e variações por hook não implementadas |
+| Tecelão | Textos, render final, entrega ao Despachante | 🟡 Existem no pipeline antigo; entrega de vídeo ao painel novo do Despachante não está ligada |
+| Artífice | 7 tipos de carrossel/post (futebol, famosos, política+consumo, promoções, frases de podcast, hardware, memes) | 🟡 1 layout genérico de texto para todos; os tipos estão só no prompt |
+| Artífice | PSD feito por Python, organizado, com legenda e hashtags | 🟡 Legenda/hashtags/pastas ✅; PSD sem camadas, sem fotos |
+| Despachante | Agendar tudo que chega, seguindo o cronograma | ❌ Recebe e lista; não agenda nada |
+
+**Resumo:** a estrutura dos 4 gerentes e a navegação estão prontas; o trabalho "de verdade" de cada gerente está entre 20% e 50%. Nada disso é erro do Codex: o próprio relatório já lista essas lacunas. Mas o app **ainda não é** a máquina de produção em massa do planejamento.
+
+## O que mudou desde o planejamento e deve mudar a ordem do trabalho
+
+1. **Existe a skill Editio-Absoluta** (`_ferramentas/editio/`, doc `_ferramentas/plugins/editio-absoluta/PARA_CODEX_EditioAbsoluta.md`): pipeline por etapas do bruto ao agendado, que detecta a etapa pela pasta e não faz perguntas, com cortes fellipe3, motion moderado, render -14 LUFS, textos, thumbs `thumbs_psd.py` e mLabs. Hoje o Tecelão do app e a Editio são **dois motores de edição paralelos**. O Tecelão deveria virar o orquestrador que chama a Editio etapa por etapa (o doc PARA_CODEX explica o modo `app`), em vez de manter um segundo pipeline.
+2. **O Codex CLI está instalado** (com a conta paga do ChatGPT). Pode ser a saída para o Artífice **gerar imagens** (fotos, memes, PNGs) sem o navegador, chamado como o app já chama o Claude. Precisa de teste antes.
+3. **Há caminhos oficiais para parte do "Explorar":** o MCP `tiktok-social` tem `discovery_*` (busca e tendências do Creative Center); a Graph API do Instagram, com o token que já existe, tem busca por hashtag (`ig_hashtag_search` + top/recent media), que não é o Explorar, mas dá tendências por tema; o Google Trends tem RSS público de "Em alta" por país (BR). Raspar o Explorar logado não é recomendado: é frágil e arrisca a conta.
+
+## Decisões do Rodrigo e capacidades confirmadas (04/12, tarde)
+
+**Decisões:**
+- **Notícias do Vigilante são avaliadas pelo Codex CLI** (instalado neste PC, conta paga do ChatGPT). Após cada coleta: `codex exec` classifica o lote (nota 0–10 por item, tags, "duplicata de X?") e a retenção usa essa nota. A nota fixa por fonte vira só o valor inicial/fallback.
+- **Imagens do Artífice = mesmo método das thumbs da Editio** (composição em Python sobre modelo em camadas, como `_ferramentas/editio/thumbs_psd.py` faz sobre o `1_ProjetoBase/Thumbs/Projeto.psd`): textos perfeitos, rostos sem deformação e menos tokens. O Rodrigo vai criar uma pasta de **referências de design** de carrossel e post estático (Instagram) e de post de comunidade (YouTube); os layouts por tipo saem dessas referências.
+- **Elementos complementares** (objeto, cena, PNG que não existe): Codex CLI gera imagem; ou baixa de banco livre (MCP `imagens-livres`, abaixo); ou aproveita a imagem que o próprio RSS traz (`media:content`, `media:thumbnail`, `enclosure`, `og:image`). **O Vigilante deve guardar a URL da imagem de cada item** quando o feed trouxer.
+- **O Codex CLI também pode gerar imagens de thumb** (elementos/fundos), mantendo pessoas e textos pelo método da Editio.
+
+**Onde cada coisa é postada** (levantado no schema do `create_post` do mLabs, sem postar nada):
+| Conteúdo | Caminho |
+|---|---|
+| Instagram feed (imagem única ou carrossel), Stories, Reels | mLabs (`instagram`, `instagram_stories`, `instagram_reels`) |
+| TikTok vídeo e carrossel de fotos | mLabs (`tiktok_business`/`tiktok`). O MCP `tiktok-social` publica, mas exige perguntas e aceite de termos a cada post: não serve para automação |
+| YouTube vídeo e Shorts | mLabs (`youtube`, `youtube_shorts`; `videoTitles` obrigatório) |
+| **Post de comunidade do YouTube** | **Não há API** (nem mLabs nem YouTube Data API). O Artífice gera a imagem e o texto, e o Despachante marca como "postar manualmente no Studio" |
+| Comentários Instagram/Facebook | mLabs Chat (`list_chat_posts`, `list_chat_post_comments`, `reply_chat_post_comment`) |
+| Comentários TikTok | MCP `tiktok-social` (`account_user_comment_*`) |
+| Comentários YouTube | MCP `youtube-4gamers`: novas `listar_comentarios` / `responder_comentario` (ver MUDANCAS_CLAUDE_DESKTOP.md) |
+| Métricas | Como já está: MCPs youtube-4gamers / instagram-4gamers / tiktok-social + exportadores |
+
+Responder e postar continuam ações públicas: o app só executa depois da aprovação definida pelo Rodrigo (ver decisão pendente abaixo).
+
+## Prioridade sugerida para o Codex (cada item em rodada própria, com testes)
+
+1. **Conversa:** incluir jobs `tecelao` (e os próximos tipos) e mostrar as execuções do projeto numa linha do tempo única. É pequeno e é o que o Rodrigo mais usa.
+2. **Tecelão → Editio-Absoluta:** usar a skill como motor das etapas; o app só detecta, enfileira, mostra e conversa. Depois, os 3 caminhos (16:9 longo / 9:16 curto / 9:16 anúncio com 1 vídeo por hook).
+3. **Vigilante — nota por item:** depois de cada coleta, um job Claude barato classifica o lote (nota 0–10, tags, "é a mesma notícia que X?") e a retenção passa a usar essa nota. Fontes: Google Trends RSS BR + as RSS que o Rodrigo está separando; TikTok pelo MCP; Instagram por hashtag.
+4. **Inbox global:** pasta de entrada única → cria e nomeia o projeto `AA-MM-DD_Formato` depois da transcrição (o formato sai da fala do início), com desfazer.
+5. **Artífice:** layouts por tipo (começar por "frase de podcast em tela dividida", que reaproveita frames e transcrição dos longos, e "notícia de hardware"); PSD em camadas reais (texto, foto, fundo), seguindo a abordagem de composição do `thumbs_psd.py`; imagens via Codex CLI, se o teste passar.
+6. **Despachante real:** ligar ao `upload_mlabs.py`/MCP mLabs com recibo, estado e proteção contra duplicar. **Decisão pendente do Rodrigo:** até hoje toda postagem exige aprovação na tela (seção 14). Agendar em massa sem aprovação muda essa regra. Sugestão: aprovação em lote por dia ("aprovar os 12 de amanhã"), não item por item.
+
+## Para o Rodrigo decidir / fazer
+- **Despachante:** aprovação item a item, em lote por dia (sugestão) ou automático sem aprovação? Ainda sem resposta.
+- **Fontes do Vigilante:** a lista de RSS que ele está montando entra em `_central/Vigilante/fontes.json` pela tela do Vigilante.
+- **Login de comentários do YouTube:** rodar `python _ferramentas/youtube/login_comentarios.py` com futuranitech@gmail.com.
+- **Unsplash:** confirmar o e-mail da conta para a criação do app ser concluída (termos já aceitos).
+
+## Ajustes na prioridade (substituem os itens 3 e 5 acima)
+- **Item 3 (Vigilante):** a nota por item é pelo **Codex CLI** (`codex exec`, saída JSON validada); guardar a imagem do feed; fontes extras: Google Trends RSS BR, `tiktok-social` `discovery_*`, Instagram por hashtag.
+- **Item 5 (Artífice):** layouts a partir da pasta de referências que o Rodrigo vai criar; composição como `thumbs_psd.py` (Editio), gerando PSD em camadas; elementos via Codex CLI, `imagens-livres` ou imagem do RSS; incluir "post de comunidade do YouTube" como tipo de peça (entrega manual).
+- **Item 6 (Despachante):** usar o mLabs para todos os tipos da tabela acima; comunidade do YouTube vira tarefa manual com a imagem e o texto prontos.
+
+---
+
+# Novos pedidos do Rodrigo — 04/12/2026 (noite) — para o Codex implementar
+
+Somam-se à análise e às decisões acima. Onde houver conflito, **vale esta seção**.
+
+## A. Despachante decide sozinho (revisor automático)
+- **Quem aprova é o Codex CLI**, não o Rodrigo. Cada peça entregue (vídeo do Tecelão, post/carrossel/story do Artífice) passa por uma revisão `codex exec` que devolve JSON validado: `{aprovado: bool, nota: 0-10, motivos: [...], alteracoes: [...]}`.
+- **Imagem:** o Codex abre os PNGs/JPGs. **Vídeo:** o app gera a "folha de revisão" (ffmpeg: 1 quadro a cada N s em grade + primeiros 3 s em sequência + transcrição + textos/legenda). **Se o Codex não conseguir avaliar o vídeo** (erro, formato, sem visão), a revisão cai para uma instância do Claude (`claude_bridge`), com o mesmo JSON.
+- **Reprovado → volta para a MESMA conversa** que produziu a peça: retomar o `session_id` do job do Tecelão/Artífice (o app já guarda) com as `alteracoes` como mensagem, gerar nova versão (`_vN`) e revisar de novo. Limite de **2 voltas**; na 3ª reprovação, para e avisa o Rodrigo na Central.
+- **Aprovado → agenda no mLabs** no próximo horário livre das regras do calendário (item E), com `requestId` estável (sem duplicar) e recibo salvo.
+- Proteções obrigatórias: botão global "Pausar Despachante"; teto diário de posts por rede (configurável); log de cada decisão (nota, motivos, quem revisou); Ads/CTAs nunca entram; "modo ensaio" opcional nas Configurações (revisa e marca "agendaria", sem chamar o mLabs) para os primeiros dias.
+
+## B. Todos os textos pelo Codex CLI
+- Títulos, descrições, capítulos, tags, frases de thumb, legendas de Reels/TikTok/Shorts, textos de carrossel/story/post de comunidade e respostas a comentários: **`codex exec`**.
+- **YouTube:** o Codex já tem o plugin **"Youtube 4Gamers"** (skill `publicacao-4gamers`). Testado em 04/12: `codex exec` respondeu que a skill está disponível na sessão. Mandar no prompt: "use a skill publicacao-4gamers".
+- **Demais textos:** criar `app/prompts/codex/` com um MD por tipo (legenda de curto, carrossel, story, comunidade, resposta a comentário/DM), reaproveitando as regras de voz da seção 5 da skill (sem clichês) e as regras já decididas: **sem emojis, curto, voz do canal**. Se o plugin não carregar em algum PC, o MD da skill (`~/.codex/plugins/cache/created-by-me-remote/youtube-4gamers/1.0.0/skills/publicacao-4gamers/SKILL.md`) vai junto no prompt.
+
+## C. Página principal = status detalhado por projeto
+Não só botões para os gerentes. A Central mostra **cada projeto/peça numa linha**, com as etapas como colunas ou "trilha" (Tecelão: mídias → transcrição → cortes → motion → render → textos → thumbs; Artífice: pauta → texto → arte; Despachante: revisão → volta N → agendado → publicado). Cada etapa com estado (pendente/rodando/feito/erro/aguardando), job atual e % ao vivo, erro resumido com link para o log, e filtros por gerente, estado e período. Em cima: contadores (rodando, com erro, reprovados, agendados hoje/semana) e alertas que pedem o Rodrigo.
+
+## D. Barra lateral própria de cada gerente (hoje todas repetem Projetos/Agenda/Relatórios/Biblioteca/Jobs)
+Sugestão de itens:
+- **Central:** Visão geral · Alertas · Fila de jobs (global).
+- **Vigilante:** Pautas/Catálogo · Fontes · Tendências (Google Trends, TikTok, Instagram por hashtag) · **Comentários e Directs** (item F) · Referências encontradas · Histórico de coletas.
+- **Tecelão:** Projetos · Entrada (mídias chegando) · Referências de motion · Biblioteca · Gerar avulso · Jobs do Tecelão.
+- **Artífice:** Produções · Gerar avulso · Modelos e referências de design (a pasta que o Rodrigo vai criar) · Imagens (Biblioteca + bancos livres) · Jobs do Artífice.
+- **Despachante:** Calendário · Regras semanais · Revisão (aprovados/reprovados/devolvidos) · Agendados e publicados (recibos) · Relatórios/métricas.
+- **Configurações:** a barra grande vira **subpáginas por gerente** (Geral · Vigilante · Tecelão · Artífice · Despachante · Contas e integrações · Interface/sons), e não tudo numa página só.
+
+## E. "Gerar avulso" em cada gerente
+Botão em cada gerente com: pedido livre (ex.: "4 stories de promoção", "carrossel sobre X", "vídeo de história de IA"), tipo, quantidade e **destino**: *agendar* (entra no fluxo do Despachante, com revisão) ou *pasta de saída personalizada* (escolhida na hora; não agenda). Roda como job normal, aparece na Central e tem Conversa.
+
+## F. Calendário do Despachante
+- **Visão mensal** em calendário. Clicar num dia abre o painel do dia: itens prontos para escolher, horário e redes; e o que já está agendado ali.
+- **Regras semanais** (substituem o editor do `calendario.yaml`): linhas `tipo de conteúdo × redes × dias da semana × horário`. Pode ter **várias linhas para o mesmo tipo** (horários diferentes), com botões para adicionar e remover linha. As regras preenchem os horários livres automaticamente com o que o revisor aprovou.
+
+## G. Vigilante → Comentários e Directs
+- Atualiza **a cada 2 h** (configurável) e com o botão **"Atualizar agora"**. Período: posts dos **últimos 14 dias** (configurável).
+- Fontes: Instagram/Facebook comentários **e directs** pelo mLabs Chat (`list_chat_posts`, `list_chat_post_comments`, `reply_chat_post_comment`, `list_chats`, `list_chat_messages`, `send_chat_message`); TikTok pelo `tiktok-social` (`account_user_comment_*`); YouTube pelo `youtube-4gamers` (`listar_comentarios`, `responder_comentario`; depende do Rodrigo rodar `login_comentarios.py`).
+- Tela com filtros como os da Biblioteca: rede, tipo de conteúdo, post, respondido/não respondido, comentário/direct, período.
+- No topo: **"X de Y respondidos"** no período e por rede.
+- **Preview de resposta:** preenche a caixa de cada item com a resposta sugerida (Codex). O Rodrigo edita à vontade e clica em **Enviar** item por item.
+- **Responder automaticamente:** envia todas sem confirmação (decisão do Rodrigo). Proteções: nunca responder 2× o mesmo comentário; pular e sinalizar spam, ofensa, reclamação séria, pergunta de preço/estoque/garantia ou qualquer coisa que peça um humano; teto por execução; log com o texto enviado; nunca iniciar direct novo, só responder conversa existente.
+
+## H. Integrações prontas (Claude Desktop, 04/12)
+- MCP **`imagens-livres`**: Pixabay (automático, licença livre) **e Unsplash** (app "4Gamers Biblioteca" criado, chave em `_ferramentas/imagens_livres/unsplash_access_key.txt`; **só sob demanda**, 50 buscas/hora, registra o download e devolve o crédito). Para o app, chamar `il_core.py` direto em Python (como o exportador faz), sem passar pelo Claude.
+- Comentários do YouTube no MCP `youtube-4gamers` (login separado pendente).
+- Detalhes em MUDANCAS_CLAUDE_DESKTOP.md.
+
+# Atualização Codex — integração de 04/12/2026, preview 2
+
+Implementei a rodada descrita em [RELATORIO_RODADA_2026-12-04.md](./RELATORIO_RODADA_2026-12-04.md). O relatório separa código implementado, testes reais e pendências. Inclui Codex editorial/revisor, Editio por etapa, entrada global, conversas, PSDs em camadas, bancos de imagem, revisão/reserva/adapter mLabs, caixa YouTube/mLabs/TikTok e navegação contextual.
+
+As decisões e mensagens do Claude acima foram preservadas. Não houve postagem nem resposta pública nos testes. Houve leitura real das contas e um upload técnico sintético no mLabs, sem criar post. A revisão visual real pelo Codex terminou em modo ensaio. A busca por hashtag não existe no MCP Instagram instalado; não foi simulada.
+
+Não considerar toda a visão de produção em massa concluída: as limitações detalhadas estão nas seções 5–8 do relatório, incluindo geração avulsa de vídeo do zero, modelos especializados de design, validação de vídeo completo e envio público de ponta a ponta.

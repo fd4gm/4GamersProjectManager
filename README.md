@@ -1,3 +1,4 @@
+> **Atualização 04/12/2026 — preview 2:** o estado mais recente está em [RELATORIO_RODADA_2026-12-04.md](./RELATORIO_RODADA_2026-12-04.md). A versão acrescenta Codex editorial, Editio, revisão automática, caixa de comentários e adaptador de envio mLabs. O Despachante inicia em **modo ensaio**. As seções históricas abaixo que dizem que não existe envio descrevem a versão anterior. O fluxo público completo ainda não foi validado nesta rodada.
 # 4Gamers Project Manager
 
 ## Rodada automática — resumo

@@ -1,7 +1,7 @@
 """Rotas dos gerentes e coleta diária recuperável."""
 import asyncio
 import json
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from fastapi import Request
 from fastapi.responses import FileResponse
@@ -13,15 +13,71 @@ from app.estado import gravar_json
 def registrar(app,config,jobs,templates,contexto):
     def root():return Path(config.ler().projetos)/'_central'
     def catalogo():return Catalogo(root()/'Vigilante')
+    from app.despachante import Despachante
+    dispatcher=Despachante(root()/'Despachante')
+    @app.get('/api/despachante/config')
+    def dispatcher_config():return dispatcher.config().model_dump()
+    @app.put('/api/despachante/config')
+    def dispatcher_salvar(value:dict):return dispatcher.salvar(value)
+    @app.post('/api/despachante/conectar')
+    async def conectar_mlabs():
+        from app.mlabs import chamar,objetos
+        result=await chamar(dispatcher.root,'list_profiles',{'search':'4Gamers','includeConnectedChannels':True})
+        perfis=[p for p in objetos(result) if p.get('name')=='4Gamers' and p.get('id') and p.get('active')]
+        if len(perfis)!=1:raise ValueError('Não foi possível identificar unicamente o perfil 4Gamers ativo.')
+        cfg=dispatcher.config().model_dump();cfg['profile_id']=perfis[0]['id'];dispatcher.salvar(cfg)
+        return {'perfil':'4Gamers','canais':perfis[0].get('connectedChannels',[]),'config':cfg}
+    @app.post('/api/despachante/{ident}/revisar')
+    def dispatcher_revisar(ident:str):
+        dispatcher.arquivo(ident)
+        return jobs.criar('revisao_entrega',{'id':ident},'Despachante · Revisar '+ident)
+    async def revisar_entrega(payload,log):
+        result=await dispatcher.revisar(payload['id'],log)
+        while result['status']=='reprovado' and result.get('origem',{}).get('session_id') and len(result.get('revisoes',[]))<3:
+            await dispatcher.corrigir(payload['id'],log,config.ler())
+            result=await dispatcher.revisar(payload['id'],log)
+        if result['status']=='reservado':return await dispatcher.enviar(payload['id'],log)
+        return result
+    jobs.handlers['revisao_entrega']=revisar_entrega
+    @app.get('/api/central/status')
+    def status_central():
+        from app import projetos,midias
+        recentes=jobs.listar();rows=[]
+        try:lista=projetos.listar(config.ler().projetos)
+        except (ValueError,OSError):lista=[]
+        for p in lista:
+            js=[j for j in jobs.por_projeto(p['nome']) if j['status'] in ('rodando','pendente')]
+            job=js[-1] if js else None
+            rows.append({'id':p['nome'],'gerente':'tecelao','estado':job['status'] if job else p['status'],'etapas':p['etapas'],'job':job,'data':'20'+p['data'],'erro':p['erro'],'link':'/projeto/'+p['nome']})
+        for p in (root()/'Artifice').glob('*/briefing.json'):
+            item=midias.ler(p,{})
+            rows.append({'id':p.parent.name,'gerente':'artifice','estado':item.get('status','pronto'),'etapas':{'arte':{'status':'feito'}},'job':None,'data':datetime.fromtimestamp(p.stat().st_mtime,timezone.utc).date().isoformat(),'erro':'','link':'/artifice'})
+        for p in (root()/'Despachante').glob('*.json'):
+            if p.name=='config.json':continue
+            item=midias.ler(p,{})
+            item['etapas']={'revisão':{'status':item.get('status','pendente')},'devoluções':{'status':str(len(item.get('versoes',[])))},'agendamento':{'status':'feito' if item.get('recibo') else 'pendente'}}
+            rows.append({'id':p.stem,'gerente':'despachante','estado':item.get('status','aguardando_conexao'),'etapas':item.get('etapas',{}),'job':None,'data':datetime.fromtimestamp(p.stat().st_mtime,timezone.utc).date().isoformat(),'erro':item.get('erro',''),'link':'/despachante'})
+        for j in recentes:
+            if j['tipo'] in ('vigilante','artifice_pauta','artifice','avulso','revisao_entrega','comentarios_coleta','comentarios_sugestao'):
+                gerente='despachante' if j['tipo']=='revisao_entrega' else 'artifice' if j['tipo'].startswith('artifice') or j['tipo']=='avulso' else 'vigilante'
+                rows.append({'id':j['nome'],'gerente':gerente,'estado':j['status'],'etapas':{},'job':j,'data':j['criado'][:10],'erro':j['erro'],'link':'/jobs?job='+j['id']})
+        hoje=datetime.now().date();semana=hoje-timedelta(days=hoje.weekday())
+        entregas=dispatcher.itens();agendados=[i['agendamento']['data'][:10] for i in entregas if i.get('status')=='agendado' and i.get('agendamento')]
+        return {'itens':rows,'contadores':{'rodando':sum(j['status']=='rodando' for j in recentes),'erros':sum(j['status']=='erro' for j in recentes),'aguardando':sum(j['status'].startswith('aguardando') for j in recentes),'reprovados':sum(i.get('status') in ('reprovado','precisa_humano') for i in entregas),'hoje':sum(d==str(hoje) for d in agendados),'semana':sum(str(semana)<=d<str(semana+timedelta(days=7)) for d in agendados)}}
     async def coleta(payload,log):
         result=await asyncio.to_thread(catalogo().coletar,log)
+        if catalogo().config().get('tiktok'):
+            from app.tendencias import coletar as tendencias
+            await tendencias(catalogo(),log)
+        from app.classificacao import classificar
+        await classificar(catalogo(),log)
         log(f"Coleta finalizada: {result['processados']} registros processados.")
         cfg=catalogo().config();limite=cfg.get('pecas_por_coleta',0)
         usados=root()/'pautas_produzidas.json'
         historico=json.loads(usados.read_text()) if usados.exists() else {}
         for item in sorted(catalogo().itens(),key=lambda i:i['nota'],reverse=True):
             if not limite:break
-            if item['nota']<cfg.get('nota_minima',6) or item['id'] in historico:continue
+            if item.get('duplicata_de') or item['nota']<cfg.get('nota_minima',6) or item['id'] in historico:continue
             job=jobs.criar('artifice_pauta',{'id':item['id']},'Artífice · Produção automática')
             historico[item['id']]=job['id'];gravar_json(usados,historico);limite-=1
     async def criar(payload,log):
@@ -73,14 +129,24 @@ def registrar(app,config,jobs,templates,contexto):
         base=(root()/'Artifice').resolve();p=(base/ident/'briefing.json').resolve()
         if not p.is_relative_to(base) or not p.is_file():raise ValueError('Peça não encontrada.')
         value=json.loads(p.read_text(encoding='utf-8'));dest=root()/'Despachante'/f'{p.parent.name}.json'
-        value.update(status='aguardando_conexao',pasta=str(p.parent),destino='4Gamers')
-        gravar_json(dest,value);return value
+        if dest.exists():return json.loads(dest.read_text(encoding='utf-8'))
+        value.update(status='aguardando_revisao',pasta=str(p.parent),destino='4Gamers')
+        gravar_json(dest,value)
+        job=jobs.criar('revisao_entrega',{'id':p.parent.name},'Despachante · Revisão automática')
+        value['job_revisao']=job['id'];gravar_json(dest,value)
+        return value
     @app.get('/api/central/entregas')
-    def entregas():return [json.loads(p.read_text(encoding='utf-8')) for p in (root()/'Despachante').glob('*.json')]
+    def entregas():return dispatcher.itens()
 
     async def rotina():
         while True:
             try:
+                await app.state.verificar_comentarios()
+                if not dispatcher.config().pausado:
+                    for item in dispatcher.itens():
+                        if item.get('status')=='aguardando_revisao' and not item.get('job_revisao'):
+                            job=jobs.criar('revisao_entrega',{'id':item['id']},'Despachante · Revisão automática')
+                            item['job_revisao']=job['id'];gravar_json(dispatcher.arquivo(item['id']),item)
                 cat=catalogo();await asyncio.to_thread(cat.limpar)
                 if cat.config()['ativo']:
                     hoje=datetime.now(timezone.utc).date().isoformat();marker=cat.root/'agendamento.json'

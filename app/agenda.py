@@ -82,7 +82,8 @@ async def legenda_curto(cfg,ident,log):
     for cmd in (['ffmpeg','-v','error','-n','-i',p/item['arquivo'],'-vn','-ac','1','-ar','16000',wav],[sys.executable,Path(cfg.ferramentas)/'transcrever.py',run,wav]):
         r=await processos.executar(cmd,env={'WHISPER_DEVICE':'cuda'});log(r)
         if r['codigo']:raise ValueError(r['stderr'])
-    value=await producao.chamar(p,'legenda',{'transcricao_final':midias.ler(run/'Curto_transcricao.json',[]),'formato':item['formato']},Legenda,log)
+    from app.codex_bridge import chamar
+    value=await chamar(p,'legenda_curto',{'transcricao_final':midias.ler(run/'Curto_transcricao.json',[]),'formato':item['formato']},Legenda,log)
     return service.alterar(ident,{'legenda':value.legenda})
 
 async def consultar(root,log):

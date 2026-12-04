@@ -66,6 +66,7 @@ def resumir(path: Path, nomes: dict | None = None, siglas: dict | None = None) -
         if pending:
             name, step = pending[0]
             item.update(etapa=ETAPAS.get(name, name), status=step.get("status", "pendente"))
+            item['erro']=step.get('erro','')
         elif steps:
             item.update(etapa="Etapas concluídas", status="feito")
         item["status_label"] = STATUS.get(item["status"], "Não iniciado")

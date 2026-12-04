@@ -4,13 +4,14 @@ import os
 import subprocess
 
 
-async def executar(cmd, cwd=None, timeout=3600, env=None):
+async def executar(cmd, cwd=None, timeout=3600, env=None, stdin=None):
     flags = (subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW) if os.name == 'nt' else 0
     proc = await asyncio.create_subprocess_exec(*map(str, cmd), cwd=cwd,
         env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1', **(env or {})},
-        creationflags=flags, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        creationflags=flags, stdin=asyncio.subprocess.PIPE if stdin is not None else None,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
     try:
-        out, err = await asyncio.wait_for(proc.communicate(), timeout)
+        out, err = await asyncio.wait_for(proc.communicate(stdin.encode('utf-8') if isinstance(stdin,str) else stdin), timeout)
     except (asyncio.CancelledError, TimeoutError):
         if proc.returncode is None:
             if os.name=='nt':

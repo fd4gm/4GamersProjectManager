@@ -58,6 +58,21 @@ class Jobs:
         with closing(self.db()) as conn:
             return [self.tempos(dict(row),conn) for row in conn.execute("SELECT * FROM jobs ORDER BY criado DESC, rowid DESC LIMIT 100")]
 
+    def por_projeto(self,nome):
+        with closing(self.db()) as conn:
+            return [self.tempos(dict(row),conn) for row in conn.execute("SELECT * FROM jobs WHERE json_extract(payload,'$.nome')=? ORDER BY criado,rowid",(nome,))]
+
+    def renomear_projeto(self,anterior,novo,caminho):
+        with closing(self.db()) as conn,conn:
+            for row in conn.execute("SELECT id,nome,payload FROM jobs WHERE json_extract(payload,'$.nome')=?",(anterior,)).fetchall():
+                payload=json.loads(row['payload']);payload['nome']=novo
+                if 'caminho' in payload:payload['caminho']=str(caminho)
+                conn.execute('UPDATE jobs SET nome=?,payload=? WHERE id=?',(row['nome'].replace(anterior,novo),json.dumps(payload,ensure_ascii=False),row['id']))
+
+    def por_conversa(self,ident):
+        with closing(self.db()) as conn:
+            return [self.tempos(dict(r),conn) for r in conn.execute("SELECT * FROM jobs WHERE id=? OR json_extract(payload,'$.conversa_id')=? ORDER BY criado,rowid",(ident,ident))]
+
     def tempos(self,job,conn):
         inicio=job.get('iniciado')
         job['decorrido_segundos']=0;job['restante_segundos']=None

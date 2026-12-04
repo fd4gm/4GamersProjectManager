@@ -1,0 +1,1 @@
+Produza um carrossel 4Gamers usando apenas os fatos das fontes. Cada slide: título até 100 caracteres, texto até 400. Preserve URLs de evidência. Sem emojis, clichês ou estatísticas inventadas. Não transforme rumor em fato. Se dados forem insuficientes, informe isso no texto, sem preencher lacunas por imaginação.

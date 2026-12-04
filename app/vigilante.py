@@ -1,4 +1,4 @@
-﻿"""Catálogo editorial persistente e coleta RSS/JSON, sem depender de contas sociais."""
+"""Catálogo editorial persistente e coleta RSS/JSON, sem depender de contas sociais."""
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
@@ -34,7 +34,7 @@ class Catalogo:
             dias(float(f.get('nota',5)))
         limite=int(value.get('pecas_por_coleta',0))
         if not 0<=limite<=10:raise ValueError('Limite de produção entre 0 e 10 por coleta.')
-        with self.lock: gravar_json(self.root/'fontes.json',{'ativo':bool(value.get('ativo')),'fontes':fontes,'pecas_por_coleta':limite,'nota_minima':float(value.get('nota_minima',6))})
+        with self.lock: gravar_json(self.root/'fontes.json',{'ativo':bool(value.get('ativo')),'tiktok':bool(value.get('tiktok')),'fontes':fontes,'pecas_por_coleta':limite,'nota_minima':float(value.get('nota_minima',6))})
         return self.config()
     def itens(self):
         with self.lock:
@@ -45,6 +45,8 @@ class Catalogo:
         nota=float(item.get('nota',5)); duracao=dias(nota)
         ident=sha256(url.split('#')[0].encode()).hexdigest()
         value={'id':ident,'titulo':titulo,'url':url,'resumo':texto(item.get('resumo')),'tags':list(dict.fromkeys(str(t).strip().lower()[:60] for t in item.get('tags',[]) if str(t).strip()))[:30], 'nota':nota,'publicado':str(item.get('publicado',''))[:100],'coletado':agora().isoformat(),'expira':(agora()+timedelta(days=duracao)).isoformat(),'fonte':texto(item.get('fonte')),'tipo':item.get('tipo','noticia')}
+        imagem=str(item.get('imagem_url',''))
+        value['imagem_url']=imagem if imagem.startswith('https://') else ''
         with self.lock:
             p=self.root/'itens'/f'{ident}.json'
             if p.exists(): return json.loads(p.read_text(encoding='utf-8'))
@@ -76,7 +78,9 @@ class Catalogo:
                             el=entry.find(name)
                             if el is None: el=entry.find('{http://www.w3.org/2005/Atom}'+name)
                             return (el.text or el.get('href','')) if el is not None else ''
-                        rows.append({'titulo':campo('title'),'url':campo('link'),'resumo':campo('description') or campo('summary'),'publicado':campo('pubDate') or campo('published')})
+                        imagem=next((el.get('url','') for el in entry.iter() if el.tag.split('}')[-1] in ('content','thumbnail','enclosure') and el.get('url','').startswith('https://') and (el.tag.split('}')[-1]!='enclosure' or el.get('type','').startswith('image/'))),'')
+                        if not imagem:imagem=next((el.text for el in entry.iter() if el.tag.split('}')[-1]=='picture' and (el.text or '').startswith('https://')),'')
+                        rows.append({'titulo':campo('title'),'url':campo('link'),'resumo':campo('description') or campo('summary'),'publicado':campo('pubDate') or campo('published'),'imagem_url':imagem})
                 for item in rows[:100]:
                     self.adicionar({**item,'fonte':fonte.get('nome',fonte['url']),'nota':fonte.get('nota',5),'tags':fonte.get('tags',[])+item.get('tags',[])})
                     total+=1

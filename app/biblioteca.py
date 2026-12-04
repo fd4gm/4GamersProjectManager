@@ -87,6 +87,16 @@ async def indexar(root, log=lambda _:None):
     assinaturas={}
     for i in anteriores.values(): assinaturas.setdefault(i.get('assinatura'),[]).append(i)
     itens=[]
+    registros={}
+    for manifesto in root.rglob('_fontes.json'):
+        if not manifesto.resolve().is_relative_to(root):continue
+        registros_fonte=midias.ler(manifesto,[])
+        if not isinstance(registros_fonte,list):continue
+        for registro in registros_fonte:
+            if not isinstance(registro,dict):continue
+            arquivo=(manifesto.parent/str(registro.get('arquivo',''))).resolve()
+            if arquivo.is_relative_to(root) and arquivo.parent==manifesto.parent.resolve():
+                registros[arquivo.relative_to(root).as_posix()]=registro
     for path in sorted(root.rglob('*')):
         if not path.is_file() or path.suffix.lower() not in TIPOS or not path.resolve().is_relative_to(root): continue
         rel=path.relative_to(root).as_posix()
@@ -107,6 +117,19 @@ async def indexar(root, log=lambda _:None):
             result=await processos.executar(['ffprobe','-v','error','-show_entries','format=duration','-of','json',path],timeout=30)
             try: item['duracao']=float(json.loads(result['stdout'])['format']['duration'])
             except (ValueError,KeyError,TypeError): item['aviso']='Duração indisponível'
+        registro=registros.get(rel)
+        if registro and registro.get('fonte') in ('pixabay','unsplash'):
+            pagina=str(registro.get('pagina',''));licenca=str(registro.get('licenca',''))
+            from urllib.parse import urlparse
+            host=(urlparse(pagina).hostname or '').lower()
+            provedor=registro['fonte']
+            if host in (provedor+'.com','www.'+provedor+'.com') and pagina.startswith('https://') and licenca:
+                tags=registro.get('tags',[])
+                if isinstance(tags,str):tags=[t.strip() for t in tags.split(',') if t.strip()]
+                item.update(copyright='livre',revisado=True,fontes=[pagina],condicoes=licenca,
+                            tags=list(dict.fromkeys(item['tags']+tags)),origem_tags=provedor,
+                            credito=registro.get('credito',''),autor=registro.get('autor',''),
+                            evidencia_licenca='manifesto_banco',pesquisado_em=registro.get('baixado_em',''))
         itens.append(item)
         if len(itens)%100==0: log(f'{len(itens)} arquivos catalogados…')
     data={'versao':2,'atualizado_em':datetime.now(timezone.utc).isoformat(),'itens':itens}

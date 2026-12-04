@@ -95,10 +95,16 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
 
     from app.gerentes import registrar as registrar_gerentes
     rotina_central=registrar_gerentes(app,config,jobs,templates,contexto)
+    from app.rotas_comentarios import registrar as registrar_comentarios
+    app.state.verificar_comentarios=registrar_comentarios(app,config,jobs,templates,contexto,data_dir or dados_locais())
+    from app.rotas_bancos import registrar as registrar_bancos
+    registrar_bancos(app,config,templates,contexto,data_dir or dados_locais())
+    from app.avulsos import registrar as registrar_avulsos
+    registrar_avulsos(app,config,jobs,templates,contexto)
 
     @app.get("/api/health")
     def health():
-        return {"app": "4GamersPM", "versao": "0.9.0-teste", "fase": 9, "workspace": str(ROOT)}
+        return {"app": "4GamersPM", "versao": "1.0.0-preview.2", "fase": 9, "workspace": str(ROOT)}
 
     @app.get("/projetos")
     def painel(request: Request):
@@ -135,16 +141,52 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     def mensagens_job(job_id:str):
         job=jobs.obter(job_id);p=json.loads(job['payload']);mensagens=[]
         extra=p.get('extra',{})
-        texto=extra.get('resposta_usuario') or extra.get('informacoes_adicionais') or p.get('informacoes_adicionais')
+        texto=extra.get('resposta_usuario') or extra.get('informacoes_adicionais') or p.get('informacoes_adicionais') or p.get('pedido')
         if texto:mensagens.append({'autor':'Você','texto':texto})
         for line in jobs.logs(job_id):
             try:m=json.loads(line['mensagem'])
             except (ValueError,TypeError):continue
             if isinstance(m,dict) and m.get('tipo')=='AssistantMessage' and isinstance(m.get('conteudo'),list):
                 for bloco in m['conteudo']:
-                    if bloco.get('text'):mensagens.append({'autor':'Claude','texto':bloco['text']})
+                    if bloco.get('text'):mensagens.append({'autor':m.get('agente','Claude'),'texto':bloco['text']})
         for o in job['orientacoes']:mensagens.append({'autor':'Você · '+o['status'],'texto':o['texto']})
         return mensagens
+
+    @app.get('/api/projeto/{nome}/conversa')
+    def conversa_historico(nome:str):
+        projetos.resolver(Path(config.ler().projetos).resolve(),nome)
+        execucoes=jobs.por_projeto(nome);mensagens=[]
+        for job in execucoes:
+            for m in mensagens_job(job['id']):mensagens.append({**m,'job_id':job['id'],'execucao':job['nome'],'hora':job['criado']})
+        return {'jobs':execucoes,'mensagens':mensagens}
+
+    @app.get('/conversa/execucao/{ident}')
+    def conversa_execucao(ident:str,request:Request):
+        jobs.obter(ident)
+        return templates.TemplateResponse(request=request,name='conversa_avulso.html',context={**contexto(request,'artifice'),'ident':ident})
+
+    @app.get('/api/conversa/execucao/{ident}')
+    def historico_avulso(ident:str):
+        job=jobs.obter(ident);payload=json.loads(job['payload']);root=payload.get('conversa_id') or ident
+        js=jobs.por_conversa(root)
+        return {'jobs':js,'mensagens':[dict(m,execucao=j['nome']) for j in js for m in mensagens_job(j['id'])]}
+
+    @app.post('/api/jobs/{ident}/resposta-avulso')
+    def responder_avulso(ident:str,value:dict):
+        job=jobs.obter(ident)
+        if job['tipo']!='avulso' or job['status'] in ('rodando','pendente'):raise ValueError('Aguarde terminar a geração avulsa.')
+        texto=value.get('texto','')
+        if not isinstance(texto,str):raise ValueError('Resposta deve ser texto.')
+        texto=texto.strip()
+        if not 1<=len(texto)<=12000:raise ValueError('Resposta deve ter de 1 a 12000 caracteres.')
+        sessao=None
+        for line in jobs.logs(ident):
+            try:m=json.loads(line['mensagem'])
+            except (TypeError,ValueError):continue
+            if isinstance(m,dict) and m.get('agente')=='Codex' and m.get('session_id') and m.get('projeto'):sessao=m
+        if not sessao:raise ValueError('A execução não registrou uma sessão Codex retomável.')
+        payload=json.loads(job['payload']);payload.update(pedido=texto,quantidade=1,retomar=sessao['session_id'],conversa_pasta=sessao['projeto'],conversa_id=payload.get('conversa_id') or ident)
+        return jobs.criar('avulso',payload,'Artífice · Continuação da peça')
 
     @app.get("/configuracoes")
     def configuracoes(request: Request):
@@ -384,7 +426,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
     async def tecelao_job(payload,log):
         from app.tecelao import executar
         path=projetos.resolver(projetos.raiz_projetos(config.ler().projetos),payload['nome'])
-        await executar(path,config.ler(),log,jobs.handlers['publicacao'])
+        await executar(path,config.ler(),log,jobs.handlers['publicacao'],jobs)
     jobs.handlers['tecelao']=tecelao_job
     @app.post('/api/projeto/{nome}/tecelao')
     def tecelao_start(nome:str):

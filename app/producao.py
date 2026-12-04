@@ -42,14 +42,14 @@ def prompt(nome, dados):
     return (Path(__file__).parent / 'prompts' / (nome + '.md')).read_text(encoding='utf-8') + '\nEm retomada, resposta_usuario corrige e tem prioridade sobre instruções anteriores. Reutilize o trabalho salvo. Se precisar de esclarecimento, retorne JSON {"status":"aguardando_resposta","pergunta":"pergunta concreta"}; não declare conclusão sem os artefatos exigidos.\nDADOS:\n' + json.dumps(dados, ensure_ascii=False, default=str)
 
 
-async def chamar(projeto, etapa, dados, modelo, log, local=False):
+async def chamar(projeto, etapa, dados, modelo, log, local=False, timeout=None):
     log({'evento':'progresso','percentual':10,'mensagem':'Sessão Claude em execução. A porcentagem avança por etapas; duração variável.'})
     leitura=['Read','Skill'] if etapa=='textos' else ['Read']
     if etapa=='episodio': leitura=['Read','ToolSearch','mcp__youtube-4gamers__listar_videos','mcp__claude_ai_mLabs__list_scheduled_posts']
     if etapa=='agenda': leitura=['ToolSearch','mcp__claude_ai_mLabs__list_profiles','mcp__claude_ai_mLabs__list_scheduled_posts']
     result = await rodar_job_claude(projeto, prompt(etapa, dados),
         ['Skill','Read','Glob','Grep','Bash','Write','Edit'] if local else leitura,
-        local=local, retomar=dados.get('retomar'), timeout=1800 if local else 180, on_message=log)
+        local=local, retomar=dados.get('retomar'), timeout=timeout or (1800 if local else 180), on_message=log)
     gravar_json(projeto / f'.pm/{etapa}_sessao.json', {'session_id': result.session_id, 'log': str(result.log), 'resposta': result.resposta})
     if result.status != 'feito':
         raise ValueError(result.resposta)

@@ -19,6 +19,9 @@ def registrar(app, config, jobs, templates, contexto):
     async def transcricao_job(payload, log):
         from app.transcricao import transcrever
         if str(projeto(payload['nome']))!=payload.get('caminho'):raise ValueError('Pasta de projetos mudou; crie um novo job.')
+        if config.ler().motor_producao=='editio':
+            from app.editio import executar
+            return await executar(projeto(payload['nome']),config.ler(),'transcrever',log,payload.get('extra'))
         if payload.get('extra',{}).get('informacoes_adicionais') or payload.get('extra',{}).get('retomar'):
             from app.producao import transcrever_assistido
             await transcrever_assistido(projeto(payload['nome']),config.ler(),log,payload['extra'])
@@ -32,6 +35,9 @@ def registrar(app, config, jobs, templates, contexto):
         if str(path) != payload['caminho']:
             raise ValueError('A pasta de projetos mudou desde a criação do job.')
         etapa = payload['etapa']
+        if config.ler().motor_producao=='editio' and etapa in ('transcrever','cortes','motion','render','melhores_cortes','thumbs'):
+            from app.editio import executar
+            return await executar(path,config.ler(),etapa,log,payload.get('extra'))
         if etapa == 'formato':
             await identificar(path, config.ler(), log, payload.get('extra'))
             log({'evento':'aguardando_confirmacao','mensagem':'Confirme o formato na tela do projeto.'})
@@ -59,10 +65,11 @@ def registrar(app, config, jobs, templates, contexto):
         import json
         job=jobs.obter(job_id)
         if job['status'] in ('rodando','pendente'):raise HTTPException(409,'Aguarde a sessão parar antes de responder.')
-        if job['tipo'] not in ('producao','transcrever'):raise ValueError('Este job não tem sessão de edição para responder.')
+        if job['tipo'] not in ('producao','transcrever','tecelao','pipeline'):raise ValueError('Este job não tem sessão de edição para responder.')
         payload=json.loads(job['payload'])
         path=projeto(payload['nome'])
-        if str(path)!=payload.get('caminho'):raise ValueError('A pasta do projeto mudou.')
+        if payload.get('caminho') and str(path)!=payload['caminho']:raise ValueError('A pasta do projeto mudou.')
+        payload['caminho']=str(path)
         sessao=None;resposta=''
         for line in jobs.logs(job_id):
             try:msg=json.loads(line['mensagem'])
@@ -86,7 +93,23 @@ def registrar(app, config, jobs, templates, contexto):
         if not value.informacoes_adicionais.strip():raise ValueError('Escreva uma resposta.')
         payload['extra']={**payload.get('extra',{}),'retomar':sessao,'resposta_usuario':value.informacoes_adicionais.strip()}
         payload['respondendo_job']=job_id
-        return jobs.criar(job['tipo'],payload,'Continuação · '+payload.get('etapa','transcrição')+' · '+payload['nome'])
+        if job['tipo'] in ('tecelao','pipeline'):
+            payload['etapa']=midias.ler(projeto(payload['nome'])/'.pm/editio_etapa.json',{}).get('etapa')
+            if not payload['etapa']:raise ValueError('Etapa da sessão não identificada; confira o log.')
+        return jobs.criar('producao' if job['tipo'] in ('tecelao','pipeline') else job['tipo'],payload,'Continuação · '+payload.get('etapa','transcrição')+' · '+payload['nome'])
+
+    @router.get('/api/projeto/{nome}/editio')
+    async def detectar_editio(nome:str):
+        from app.editio import detectar
+        return await detectar(projeto(nome),config.ler())
+
+    @router.post('/api/projeto/{nome}/editio/proxima')
+    async def proxima_editio(nome:str):
+        from app.editio import detectar,TEMPOS
+        p=projeto(nome);exigir_ocioso(nome)
+        etapa=(await detectar(p,config.ler())).get('proxima')
+        if etapa not in TEMPOS:raise ValueError('Próxima etapa requer o fluxo de textos/revisão/publicação: '+str(etapa))
+        return jobs.criar('producao',{'nome':nome,'caminho':str(p),'etapa':etapa},'Editio · '+etapa+' · '+nome)
 
     @router.get('/api/projeto/{nome}/estado')
     def status(nome: str):
