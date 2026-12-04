@@ -4,7 +4,7 @@
 
 Esta rodada segue as decisões novas do Rodrigo registradas em [RETORNO_CODEX_PARA_CLAUDE.md](./RETORNO_CODEX_PARA_CLAUDE.md), especialmente os itens A–H da noite de 04/12, e as integrações descritas em [MUDANCAS_CLAUDE_DESKTOP.md](./MUDANCAS_CLAUDE_DESKTOP.md). As entradas anteriores desses documentos foram preservadas.
 
-Base: commit `611d687`. Versão de distribuição preparada: **1.0.0-preview.2**. É uma versão de teste ampliada, não uma declaração de que a produção completa de qualquer vídeo já foi validada sem supervisão. Não houve publicação, agendamento real de post ou resposta pública durante os testes desta rodada. Houve um upload técnico de imagem sintética no mLabs, sem postagem.
+Base: commit `611d687`. Versão de distribuição preparada: **1.0.0-preview.3**. É uma versão de teste ampliada, não uma declaração de que a produção completa de qualquer vídeo já foi validada sem supervisão. Não houve publicação, agendamento real de post ou resposta pública durante os testes desta rodada. Houve um upload técnico de imagem sintética no mLabs, sem postagem.
 
 ## 1. Codex: textos, revisão e continuidade
 
@@ -95,11 +95,11 @@ Casos sensíveis, preço, estoque, garantia, reclamações e incerteza ficam sep
 
 ## 8. Validação e distribuição
 
-- Suíte de regressão: **107 testes passaram**. Diagnóstico do editor sem erros. Executável compilado e extração validada (131 arquivos). SHA-256 do EXE: `E1D6FE3F071A919E6EB47AEFD41D9E9A420F7DC43F9E28C3BD846FE0AF7152E7`.
+- Suíte de regressão: **108 testes passaram**. Diagnóstico do editor sem erros. Executável compilado e extração validada (131 arquivos). O checksum do EXE está nas notas da release.
 - Testes adicionais: licença comprovada da Biblioteca; deduplicação de resposta; envio incerto; contratos Editio; reserva/limite diário; terceira reprovação; PSD em camadas; entrada estável e recuperação; contrato real do calendário remoto.
 - Testes reais não públicos: Codex JSON, retomada da mesma sessão, revisão visual em ensaio, YouTube, TikTok, perfil/calendário mLabs e upload técnico.
 - Navegador: Central, Despachante, bancos de imagem, avulsos, comentários e configurações de interface sem erros JavaScript nem overflow horizontal na janela de teste.
-- Prévia Windows: launcher versionado em `1.0.0-preview.2`, com ícone ICO da marca. Requer Python 3.12, instalação de dependências e ferramentas/contas locais, como antes. Não é instalador offline com GPU/Python embutidos.
+- Prévia Windows: launcher versionado em `1.0.0-preview.3`, com ícone ICO da marca. Requer Python 3.12, instalação de dependências e ferramentas/contas locais, como antes. Não é instalador offline com GPU/Python embutidos.
 - O executável do launcher tem identidade própria; o processo da janela continua usando Python/WebView2. Não foi prometida troca completa de identidade no Gerenciador de Tarefas.
 
 ## 9. Como testar sem publicar
@@ -112,3 +112,5 @@ Casos sensíveis, preço, estoque, garantia, reclamações e incerteza ficam sep
 6. Só desligue Ensaio quando quiser que entregas aprovadas criem agendamentos reais; isso não aconteceu nos testes desta rodada.
 
 As pendências acima são funcionais ou de validação, não foram ocultadas como simples configuração. Não foi enviado recado ao Claude Desktop; este relatório fica disponível para consulta futura.
+
+A preview 3 também corrige a troca da pasta de projetos: o Despachante passa a usar imediatamente a raiz nova, sem manter a pasta anterior em memória.

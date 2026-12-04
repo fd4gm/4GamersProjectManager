@@ -39,8 +39,14 @@ def ler(path,default):
 
 class Despachante:
     def __init__(self,root):
-        self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True)
+        self._root=root
         self.lock=asyncio.Lock()
+
+    @property
+    def root(self):
+        path=Path(self._root() if callable(self._root) else self._root)
+        path.mkdir(parents=True,exist_ok=True)
+        return path
 
     def config(self):return Config.model_validate(ler(self.root/'config.json',{}))
 

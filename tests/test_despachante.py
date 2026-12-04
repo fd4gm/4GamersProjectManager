@@ -82,3 +82,12 @@ def test_calendario_remoto_contrato_real(tmp_path,monkeypatch):
     from app.despachante import ler
     item=ler(tmp_path/'.cache/remotos.json',[])[0]
     assert item['agendamento']=={'data':'2026-12-22T10:00:00-03:00','redes':['tiktok_business']}
+
+def test_despachante_acompanha_troca_da_pasta(tmp_path):
+    atual=[tmp_path/'primeiro']
+    d=Despachante(lambda:atual[0]);d.salvar({'limite_diario':2})
+    atual[0]=tmp_path/'segundo'
+    assert d.config().limite_diario==5
+    d.salvar({'limite_diario':7})
+    atual[0]=tmp_path/'primeiro'
+    assert d.config().limite_diario==2

@@ -104,7 +104,7 @@ def create_app(config_path: Path | None = None, data_dir: Path | None = None, in
 
     @app.get("/api/health")
     def health():
-        return {"app": "4GamersPM", "versao": "1.0.0-preview.2", "fase": 9, "workspace": str(ROOT)}
+        return {"app": "4GamersPM", "versao": "1.0.0-preview.3", "fase": 9, "workspace": str(ROOT)}
 
     @app.get("/projetos")
     def painel(request: Request):

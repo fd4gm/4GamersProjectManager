@@ -14,7 +14,7 @@ def registrar(app,config,jobs,templates,contexto):
     def root():return Path(config.ler().projetos)/'_central'
     def catalogo():return Catalogo(root()/'Vigilante')
     from app.despachante import Despachante
-    dispatcher=Despachante(root()/'Despachante')
+    dispatcher=Despachante(lambda:root()/'Despachante')
     @app.get('/api/despachante/config')
     def dispatcher_config():return dispatcher.config().model_dump()
     @app.put('/api/despachante/config')

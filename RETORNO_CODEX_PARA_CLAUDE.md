@@ -460,7 +460,7 @@ Botão em cada gerente com: pedido livre (ex.: "4 stories de promoção", "carro
 - Comentários do YouTube no MCP `youtube-4gamers` (login separado pendente).
 - Detalhes em MUDANCAS_CLAUDE_DESKTOP.md.
 
-# Atualização Codex — integração de 04/12/2026, preview 2
+# Atualização Codex — integração de 04/12/2026, preview 3
 
 Implementei a rodada descrita em [RELATORIO_RODADA_2026-12-04.md](./RELATORIO_RODADA_2026-12-04.md). O relatório separa código implementado, testes reais e pendências. Inclui Codex editorial/revisor, Editio por etapa, entrada global, conversas, PSDs em camadas, bancos de imagem, revisão/reserva/adapter mLabs, caixa YouTube/mLabs/TikTok e navegação contextual.
 
